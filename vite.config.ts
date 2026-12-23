@@ -20,6 +20,7 @@ export default defineConfig(({ mode }) => {
             'vendor-react': ['react', 'react-dom', 'react-router-dom'],
             'vendor-firebase': ['firebase/app', 'firebase/firestore', 'firebase/auth'],
             'vendor-motion': ['framer-motion'],
+            'vendor-icons': ['lucide-react'],
           },
         },
       },
@@ -30,7 +31,15 @@ export default defineConfig(({ mode }) => {
       },
     },
     server: {
+      host: '0.0.0.0',
+      port: 3000,
+      allowedHosts: true,
       hmr: process.env.DISABLE_HMR !== 'true',
+    },
+    preview: {
+      host: '0.0.0.0',
+      port: 3000,
+      allowedHosts: true,
     },
   };
 });

@@ -1,10 +1,12 @@
-import { useEffect, useState, useMemo, useCallback } from 'react';
+import { useEffect, useState, useMemo, useCallback, lazy, Suspense } from 'react';
 import { collection, onSnapshot, query, orderBy } from 'firebase/firestore';
 import { db } from '../firebase';
 import { Member } from '../types';
 import MemberCard from '../components/MemberCard';
-import BirthdayModal, { parseBirthday, getBirthdayWindowStatus } from '../components/BirthdayModal';
+import { parseBirthday, getBirthdayWindowStatus } from '../utils/birthdayUtils';
 import { useLanguage } from '../LanguageContext';
+
+const BirthdayModal = lazy(() => import('../components/BirthdayModal'));
 import { motion, AnimatePresence } from 'framer-motion';
 import { useNavigate, Link } from 'react-router-dom';
 import { Cake, Search, X } from 'lucide-react';
@@ -45,11 +47,15 @@ export default function Home() {
         if (!isMounted) return;
         if (!snapshot.empty) {
           const data = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Member));
-          setMembers(data);
           try {
-            localStorage.setItem('family_members_cache', JSON.stringify(data));
+            const nextJson = JSON.stringify(data);
+            const prevJson = localStorage.getItem('family_members_cache');
+            if (nextJson !== prevJson) {
+              setMembers(data);
+              localStorage.setItem('family_members_cache', nextJson);
+            }
           } catch {
-            // ignore storage quota issues
+            setMembers(data);
           }
         }
         setLoading(false);
@@ -133,7 +139,7 @@ export default function Home() {
   if (loading) {
     return (
       <div className="flex justify-center items-center h-[60vh]">
-        <div className="animate-spin rounded-full h-12 w-12 border-4 border-[#EAE6DF] border-t-[#1A3636]"></div>
+        <div className="animate-spin rounded-full h-12 w-12 border-4 border-[#0E7C86]/20 border-t-[#0F223A]"></div>
       </div>
     );
   }
@@ -152,22 +158,21 @@ export default function Home() {
 
     return (
       <motion.div
-        initial={{ opacity: 0, height: 0 }}
-        animate={{ opacity: 1, height: 'auto' }}
-        exit={{ opacity: 0, height: 0 }}
-        transition={{ duration: 0.25, ease: "easeInOut" }}
-        style={{ willChange: 'opacity, height' }}
+        initial={{ opacity: 0, scale: 0.97 }}
+        animate={{ opacity: 1, scale: 1 }}
+        exit={{ opacity: 0, scale: 0.97 }}
+        transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
         className="flex flex-col items-center overflow-visible w-full mt-2 relative z-30"
       >
-        <div className="w-px h-6 bg-[#C19A6B]"></div>
+        <div className="w-px h-6 tree-line-v"></div>
         
         {spouse && (
           <div className="flex flex-col items-center mb-2 z-10">
-            <div className="bg-[#EAE6DF] text-[#1A3636] px-3 py-0.5 rounded-full text-[9px] font-bold shadow-sm border border-[#d8d2c9] mb-2">
+            <div className="glass-chip text-[#0F223A] px-3 py-0.5 rounded-full text-[9px] font-bold mb-2">
               {t('spouse')}
             </div>
             <MemberCard member={spouse} />
-            {greatGrandchildren.length > 0 && <div className="w-px h-6 bg-[#C19A6B] mt-2 -mb-6"></div>}
+            {greatGrandchildren.length > 0 && <div className="w-px h-6 tree-line-v mt-2 -mb-6"></div>}
           </div>
         )}
 
@@ -186,7 +191,7 @@ export default function Home() {
             <div className="inline-flex gap-1 sm:gap-4 relative w-max pt-6">
               {greatGrandchildren.length > 1 && (
                 <div className="absolute top-0 left-0 right-0 px-[1.9rem] sm:px-[2.5rem] md:px-[3rem] -z-10">
-                  <div className="h-px bg-[#C19A6B] w-full"></div>
+                  <div className="h-px tree-line-h w-full"></div>
                 </div>
               )}
               
@@ -196,20 +201,20 @@ export default function Home() {
                 
                 return (
                   <div key={ggc.id} className="flex flex-col items-center relative">
-                    <div className="w-px h-6 bg-[#C19A6B] absolute -top-6 -z-10"></div>
+                    <div className="w-px h-6 tree-line-v absolute -top-6 -z-10"></div>
                     <MemberCard member={ggc} />
                     
                     {(ggcSpouse || greatGreatGrandchildren.length > 0) && (
                       <div className="flex flex-col items-center mt-2 relative w-full z-10">
-                        <div className="w-px h-6 bg-[#C19A6B]"></div>
+                        <div className="w-px h-6 tree-line-v"></div>
                         
                         {ggcSpouse && (
                           <div className="flex flex-col items-center mb-2 z-10">
-                            <div className="bg-[#EAE6DF] text-[#1A3636] px-3 py-0.5 rounded-full text-[9px] font-bold shadow-sm border border-[#d8d2c9] mb-2">
+                            <div className="glass-chip text-[#0F223A] px-3 py-0.5 rounded-full text-[9px] font-bold mb-2">
                               {t('spouse')}
                             </div>
                             <MemberCard member={ggcSpouse} />
-                            {greatGreatGrandchildren.length > 0 && <div className="w-px h-6 bg-[#C19A6B] mt-2 -mb-8"></div>}
+                            {greatGreatGrandchildren.length > 0 && <div className="w-px h-6 tree-line-v mt-2 -mb-8"></div>}
                           </div>
                         )}
 
@@ -217,12 +222,12 @@ export default function Home() {
                           <div className="flex gap-2 sm:gap-4 relative pt-6">
                             {greatGreatGrandchildren.length > 1 && (
                               <div className="absolute top-0 left-0 right-0 px-[1.5rem] sm:px-[2rem] -z-10">
-                                <div className="h-px bg-[#C19A6B] w-full"></div>
+                                <div className="h-px tree-line-h w-full"></div>
                               </div>
                             )}
                             {greatGreatGrandchildren.map(gggc => (
                               <div key={gggc.id} className="flex flex-col items-center relative">
-                                <div className="w-px h-6 bg-[#C19A6B] absolute -top-6 -z-10"></div>
+                                <div className="w-px h-6 tree-line-v absolute -top-6 -z-10"></div>
                                 <MemberCard member={gggc} />
                               </div>
                             ))}
@@ -262,22 +267,21 @@ export default function Home() {
 
     return (
       <motion.div
-        initial={{ opacity: 0, height: 0 }}
-        animate={{ opacity: 1, height: 'auto' }}
-        exit={{ opacity: 0, height: 0 }}
-        transition={{ duration: 0.25, ease: "easeInOut" }}
-        style={{ willChange: 'opacity, height' }}
+        initial={{ opacity: 0, scale: 0.97 }}
+        animate={{ opacity: 1, scale: 1 }}
+        exit={{ opacity: 0, scale: 0.97 }}
+        transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
         className="flex flex-col items-center overflow-visible w-full mt-2 relative z-30"
       >
-        <div className="w-px h-6 bg-[#C19A6B]"></div>
+        <div className="w-px h-6 tree-line-v"></div>
         
         {spouse && (
           <div className="flex flex-col items-center mb-2 z-10">
-            <div className="bg-[#EAE6DF] text-[#1A3636] px-3 py-0.5 rounded-full text-[9px] font-bold shadow-sm border border-[#d8d2c9] mb-2">
+            <div className="glass-chip text-[#0F223A] px-3 py-0.5 rounded-full text-[9px] font-bold mb-2">
               {t('spouse')}
             </div>
             <MemberCard member={spouse} />
-            {activeGrandchildren.length > 0 && <div className="w-px h-6 bg-[#C19A6B] mt-2 -mb-8"></div>}
+            {activeGrandchildren.length > 0 && <div className="w-px h-6 tree-line-v mt-2 -mb-8"></div>}
           </div>
         )}
 
@@ -304,12 +308,12 @@ export default function Home() {
               >
                 {row.length > 1 && (
                   <div className="absolute top-0 left-0 right-0 px-[1.9rem] sm:px-[2.5rem] md:px-[3rem] -z-10">
-                    <div className="h-px bg-[#C19A6B] w-full"></div>
+                    <div className="h-px tree-line-h w-full"></div>
                   </div>
                 )}
                 
                 {rowIndex < rows.length - 1 && (
-                  <div className={`w-px bg-[#C19A6B] absolute top-0 -z-20 ${
+                  <div className={`w-px tree-line-v absolute top-0 -z-20 ${
                     position === 'left' ? 'left-[1.9rem] sm:left-[2.5rem] md:left-[3rem]' :
                     position === 'right' ? 'right-[1.9rem] sm:right-[2.5rem] md:right-[3rem]' :
                     'left-1/2 -translate-x-1/2'
@@ -325,7 +329,7 @@ export default function Home() {
                       key={gc.id} 
                       className="flex flex-col items-center relative"
                     >
-                      <div className="w-px h-6 bg-[#C19A6B] absolute -top-6 -z-10"></div>
+                      <div className="w-px h-6 tree-line-v absolute -top-6 -z-10"></div>
                       <MemberCard 
                         member={gc} 
                         isActive={activeGrandchildId === gc.id}
@@ -333,10 +337,11 @@ export default function Home() {
                       />
                       {activeGrandchildId === gc.id && (
                         <motion.button
-                          initial={{ opacity: 0, y: -10 }}
-                          animate={{ opacity: 1, y: 0 }}
+                          initial={{ opacity: 0, y: -6, scale: 0.92 }}
+                          animate={{ opacity: 1, y: 0, scale: 1 }}
+                          transition={{ duration: 0.24, ease: [0.22, 1, 0.36, 1] }}
                           onClick={() => navigate(`/member/${gc.id}`)}
-                          className="mt-2 text-[10px] bg-[#C19A6B] text-white px-2 py-0.5 rounded-full shadow-sm hover:bg-[#a88358] transition-colors"
+                          className="mt-2 text-[10px] glass-dark-btn text-amber-100 px-2.5 py-0.5 rounded-full cursor-pointer font-semibold"
                         >
                           {t('viewDetails')}
                         </motion.button>
@@ -356,42 +361,30 @@ export default function Home() {
   };
 
   return (
-    <div className="flex flex-col items-center w-full max-w-full pb-20 pt-2 sm:pt-4">
-      {/* Top Banner: Upcoming Birthday Live Button + Title + Small Search Bar */}
+    <div className="flex flex-col items-center w-full max-w-full pb-24 sm:pb-28 pt-2 sm:pt-4">
+      {/* Top Banner: Frosted Glass Action Buttons + Editorial Title + Glass Search Bar */}
       <div className="text-center mb-8 sm:mb-10 w-full max-w-xl px-4 flex flex-col items-center">
-        {/* 1. Top Action Badges: Birthday Live Badge on Left + Family Game Button on Right (Strictly side-by-side on mobile) */}
-        <div className="flex items-center justify-center flex-nowrap gap-1.5 sm:gap-3 mb-3.5 w-full max-w-full px-1">
+        {/* 1. Top Action Buttons (Side-by-side on mobile, sleek frosted glass, calm motion) */}
+        <motion.div
+          initial={{ opacity: 0, y: -8 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.26, ease: [0.22, 1, 0.36, 1] }}
+          className="flex items-center justify-center flex-nowrap gap-2 sm:gap-3 mb-4 w-full max-w-full px-1"
+        >
           {/* Left: সামনে যাদের জন্মদিন */}
           <motion.button
-            animate={{ 
-              y: [0, -2.5, 0],
-              boxShadow: [
-                "0 2px 8px rgba(212,175,55,0.18)",
-                "0 4px 16px rgba(212,175,55,0.38)",
-                "0 2px 8px rgba(212,175,55,0.18)"
-              ]
-            }}
-            transition={{ 
-              duration: 3, 
-              repeat: Infinity, 
-              ease: "easeInOut" 
-            }}
-            whileHover={{ scale: 1.04 }}
-            whileTap={{ scale: 0.95 }}
+            data-tour="events"
+            whileHover={{ scale: 1.03, y: -1.5 }}
+            whileTap={{ scale: 0.96 }}
             onClick={() => setShowBirthdayModal(true)}
-            className="inline-flex items-center gap-1 sm:gap-2 px-2.5 py-1 sm:px-4 sm:py-1 rounded-full bg-gradient-to-r from-[#0d1e1e] via-[#1A3636] to-[#0d1e1e] border border-[#D4AF37]/65 hover:border-[#D4AF37] text-white cursor-pointer group transition-all select-none backdrop-blur-xs shadow-xs shrink-0"
+            className="glass-dark-btn glass-shimmer glass-shimmer-dark inline-flex items-center gap-1.5 sm:gap-2 px-3 py-1.5 sm:px-4 sm:py-1.5 rounded-full text-amber-100 cursor-pointer select-none shrink-0 whitespace-nowrap"
           >
-            <span 
-              className="text-[10px] min-[360px]:text-[11px] sm:text-xs font-bold text-transparent bg-clip-text bg-gradient-to-r from-amber-200 via-amber-100 to-amber-300 drop-shadow-xs font-serif whitespace-nowrap"
-            >
+            <Cake className="w-3.5 h-3.5 text-amber-300 shrink-0" />
+            <span className="text-[10px] min-[360px]:text-[11px] sm:text-xs font-bold font-serif whitespace-nowrap">
               {upcomingAnniversaryCount > 0 ? 'জন্মদিন ও বিবাহবার্ষিকী' : 'সামনে যাদের জন্মদিন'}
             </span>
-            <span className="flex h-1.5 w-1.5 sm:h-2 sm:w-2 relative shrink-0">
-              <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-80"></span>
-              <span className="relative inline-flex rounded-full h-1.5 w-1.5 sm:h-2 sm:w-2 bg-gradient-to-tr from-emerald-500 to-teal-300 shadow-[0_0_6px_#10b981]"></span>
-            </span>
             {totalUpcomingEvents > 0 && (
-              <span className="bg-gradient-to-r from-amber-400 to-amber-300 text-stone-950 text-[9px] sm:text-[10px] font-bold px-1.5 py-0.2 rounded-full font-mono shadow-xs shrink-0">
+              <span className="bg-amber-300/95 text-[#122626] text-[9px] sm:text-[10px] font-bold px-1.5 py-0.2 rounded-full font-mono tabular-nums shrink-0">
                 {totalUpcomingEvents}
               </span>
             )}
@@ -399,73 +392,55 @@ export default function Home() {
 
           {/* Right: ফ্যামিলি গেম */}
           <motion.button
-            animate={{ 
-              y: [0, -2.5, 0],
-              boxShadow: [
-                "0 2px 8px rgba(212,175,55,0.18)",
-                "0 4px 16px rgba(212,175,55,0.38)",
-                "0 2px 8px rgba(212,175,55,0.18)"
-              ]
-            }}
-            transition={{ 
-              duration: 3, 
-              delay: 0.4,
-              repeat: Infinity, 
-              ease: "easeInOut" 
-            }}
-            whileHover={{ scale: 1.04 }}
-            whileTap={{ scale: 0.95 }}
+            data-tour="games"
+            whileHover={{ scale: 1.03, y: -1.5 }}
+            whileTap={{ scale: 0.96 }}
             onClick={() => navigate('/games')}
-            className="inline-flex items-center gap-1 sm:gap-2 px-2.5 py-1 sm:px-4 sm:py-1 rounded-full bg-gradient-to-r from-[#0d1e1e] via-[#1A3636] to-[#0d1e1e] border border-[#D4AF37]/65 hover:border-[#D4AF37] text-white cursor-pointer group transition-all select-none backdrop-blur-xs shadow-xs shrink-0"
+            className="glass-dark-btn glass-shimmer glass-shimmer-dark inline-flex items-center gap-1.5 sm:gap-2 px-3 py-1.5 sm:px-4 sm:py-1.5 rounded-full text-amber-100 cursor-pointer select-none shrink-0 whitespace-nowrap"
           >
-            <span className="text-xs sm:text-sm shrink-0">🎮</span>
-            <span 
-              className="text-[10px] min-[360px]:text-[11px] sm:text-xs font-bold text-transparent bg-clip-text bg-gradient-to-r from-amber-200 via-amber-100 to-amber-300 drop-shadow-xs font-serif whitespace-nowrap"
-            >
+            <span className="text-xs sm:text-sm leading-none shrink-0">🎮</span>
+            <span className="text-[10px] min-[360px]:text-[11px] sm:text-xs font-bold font-serif whitespace-nowrap">
               ফ্যামিলি গেম
             </span>
-            <span className="flex h-1.5 w-1.5 sm:h-2 sm:w-2 relative shrink-0">
-              <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-amber-400 opacity-80"></span>
-              <span className="relative inline-flex rounded-full h-1.5 w-1.5 sm:h-2 sm:w-2 bg-gradient-to-tr from-amber-400 to-yellow-200 shadow-[0_0_6px_#f59e0b]"></span>
-            </span>
-            <span className="bg-gradient-to-r from-amber-400 to-amber-300 text-stone-950 text-[9px] sm:text-[10px] font-bold px-1.5 py-0.2 rounded-full font-mono shadow-xs shrink-0">
+            <span className="bg-amber-300/95 text-[#122626] text-[9px] sm:text-[10px] font-bold px-1.5 py-0.2 rounded-full font-mono shrink-0">
               ৫টি গেম
             </span>
           </motion.button>
-        </div>
+        </motion.div>
 
         {/* 2. Title: ফ্যামিলি চার্ট / Family Chart */}
         <Link to="/statistics" className="group inline-block">
           <motion.h1 
-            initial={{ opacity: 0, y: -20 }}
+            initial={{ opacity: 0, y: -10 }}
             animate={{ opacity: 1, y: 0 }}
-            whileHover={{ scale: 1.05 }}
-            className="text-4xl sm:text-6xl font-serif font-bold text-[#1A3636] mb-1 drop-shadow-sm transition-transform cursor-pointer"
+            whileHover={{ scale: 1.02 }}
+            transition={{ duration: 0.28, ease: [0.22, 1, 0.36, 1] }}
+            className="text-4xl sm:text-6xl font-serif font-extrabold mb-1.5 tracking-tight cursor-pointer select-none"
           >
-            <motion.span
-              animate={{ color: ['#1A3636', '#C19A6B', '#1A3636'] }}
-              transition={{ duration: 4, repeat: Infinity, ease: "easeInOut" }}
-            >
+            <span className="text-transparent bg-clip-text bg-gradient-to-br from-[#0F223A] via-[#0E6E78] to-[#B56E4B]">
               {t('familyChart')}
-            </motion.span>
+            </span>
           </motion.h1>
         </Link>
 
-        {/* 3. Small Search Bar (Replaces the line under ফ্যামিলি চার্ট) */}
-        <div className="w-full max-w-sm mt-2 relative">
+        {/* Subtle decorative filigree hairline under title */}
+        <div className="w-32 h-px bg-gradient-to-r from-transparent via-[#0E7C86]/70 to-transparent mb-3.5" />
+
+        {/* 3. Frosted Glass Search Bar */}
+        <div data-tour="search" className="w-full max-w-sm relative z-40">
           <div className="relative flex items-center">
-            <Search className="w-4 h-4 text-[#C19A6B] absolute left-3.5 pointer-events-none" />
+            <Search className="w-4 h-4 text-[#0E7C86] absolute left-4 pointer-events-none z-10" />
             <input
               type="text"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder={t('searchPlaceholder')}
-              className="w-full pl-9 pr-8 py-2 text-xs sm:text-sm bg-white/95 backdrop-blur-sm border border-[#C19A6B]/50 rounded-full shadow-sm focus:outline-none focus:ring-2 focus:ring-[#C19A6B] text-[#1A3636] placeholder:text-gray-400 transition-all font-medium"
+              className="glass-input w-full pl-10 pr-9 py-2.5 text-xs sm:text-sm rounded-full focus:outline-none text-[#0F223A] placeholder:text-slate-500 font-medium"
             />
             {searchQuery && (
               <button
                 onClick={() => setSearchQuery('')}
-                className="absolute right-2.5 p-1 text-gray-400 hover:text-gray-700 rounded-full"
+                className="absolute right-3 p-1 text-slate-500 hover:text-[#0F223A] rounded-full hover:bg-white/60 transition cursor-pointer"
                 title="Clear"
               >
                 <X className="w-3.5 h-3.5" />
@@ -473,53 +448,57 @@ export default function Home() {
             )}
           </div>
 
-          {/* Quick Search Dropdown Results */}
-          {searchQuery.trim() && (
-            <motion.div 
-              initial={{ opacity: 0, y: 5 }}
-              animate={{ opacity: 1, y: 0 }}
-              className="absolute top-full mt-2 left-0 right-0 bg-white/95 backdrop-blur-md rounded-2xl shadow-2xl border border-[#EAE6DF] p-2 z-50 max-h-64 overflow-y-auto text-left"
-            >
-              <div className="px-2 py-1 text-[10px] font-bold text-gray-400 uppercase tracking-wider border-b border-gray-100 mb-1">
-                {t('searchResults')} ({searchResults.length})
-              </div>
-              {searchResults.length === 0 ? (
-                <p className="text-xs text-gray-500 py-4 text-center">{t('noSearchResults')}</p>
-              ) : (
-                <div className="flex flex-col gap-1">
-                  {searchResults.map(m => (
-                    <div
-                      key={m.id}
-                      onClick={() => {
-                        navigate(`/member/${m.id}`);
-                        setSearchQuery('');
-                      }}
-                      className="flex items-center gap-2.5 p-2 rounded-xl hover:bg-[#F7F5F0] cursor-pointer transition"
-                    >
-                      <div className="w-8 h-8 rounded-full overflow-hidden border border-[#C19A6B] shrink-0 bg-[#EAE6DF]">
-                        {m.photoUrl ? (
-                          <img src={m.photoUrl} alt={m.name} className="w-full h-full object-cover" />
-                        ) : (
-                          <div className="w-full h-full flex items-center justify-center text-xs font-bold text-[#1A3636]">
-                            {m.name.slice(0, 1)}
-                          </div>
-                        )}
-                      </div>
-                      <div className="flex-1 min-w-0">
-                        <p className="text-xs font-bold text-[#1A3636] truncate">
-                          {m.name}
-                          {m.nameEn && <span className="text-stone-400 font-normal ml-1 font-sans">({m.nameEn})</span>}
-                        </p>
-                        <p className="text-[10px] text-[#C19A6B] truncate">
-                          {m.role} {m.dob ? `• ${m.dob}` : ''}
-                        </p>
-                      </div>
-                    </div>
-                  ))}
+          {/* Glassy Quick Search Dropdown Results */}
+          <AnimatePresence>
+            {searchQuery.trim() && (
+              <motion.div 
+                initial={{ opacity: 0, y: 6, scale: 0.98 }}
+                animate={{ opacity: 1, y: 0, scale: 1 }}
+                exit={{ opacity: 0, y: 4, scale: 0.98 }}
+                transition={{ duration: 0.18, ease: [0.22, 1, 0.36, 1] }}
+                className="glass-panel absolute top-full mt-2.5 left-0 right-0 rounded-2xl p-2 z-50 max-h-64 overflow-y-auto text-left"
+              >
+                <div className="px-2.5 py-1 text-[10px] font-bold text-[#0F223A]/65 uppercase tracking-wider border-b border-[#0F223A]/10 mb-1">
+                  {t('searchResults')} ({searchResults.length})
                 </div>
-              )}
-            </motion.div>
-          )}
+                {searchResults.length === 0 ? (
+                  <p className="text-xs text-slate-600 py-4 text-center">{t('noSearchResults')}</p>
+                ) : (
+                  <div className="flex flex-col gap-1">
+                    {searchResults.map(m => (
+                      <div
+                        key={m.id}
+                        onClick={() => {
+                          navigate(`/member/${m.id}`);
+                          setSearchQuery('');
+                        }}
+                        className="flex items-center gap-2.5 p-2 rounded-xl hover:bg-white/80 cursor-pointer transition-all duration-200 border border-transparent hover:border-[#0E7C86]/25"
+                      >
+                        <div className="w-8 h-8 rounded-full overflow-hidden border border-[#0E7C86]/50 shrink-0 bg-[#E8F1F5]">
+                          {m.photoUrl ? (
+                            <img src={m.photoUrl} alt={m.name} className="w-full h-full object-cover" referrerPolicy="no-referrer" />
+                          ) : (
+                            <div className="w-full h-full flex items-center justify-center text-xs font-bold text-[#0F223A]">
+                              {m.name.slice(0, 1)}
+                            </div>
+                          )}
+                        </div>
+                        <div className="flex-1 min-w-0">
+                          <p className="text-xs font-bold text-[#0F223A] truncate">
+                            {m.name}
+                            {m.nameEn && <span className="text-slate-500 font-normal ml-1 font-sans">({m.nameEn})</span>}
+                          </p>
+                          <p className="text-[10px] text-[#0E7C86] truncate font-medium">
+                            {m.role} {m.dob ? `• ${m.dob}` : ''}
+                          </p>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </motion.div>
+            )}
+          </AnimatePresence>
         </div>
       </div>
 
@@ -532,25 +511,25 @@ export default function Home() {
 
         {/* Connection Line */}
         <div className="flex flex-col items-center my-2 relative w-full">
-          <div className="w-px h-6 bg-[#C19A6B]"></div>
-          <div className="bg-[#EAE6DF] text-[#1A3636] px-4 py-1 rounded-full font-serif font-bold text-sm sm:text-base shadow-sm border border-[#d8d2c9] z-10">
+          <div className="w-px h-6 tree-line-v"></div>
+          <div className="glass-chip text-[#0F223A] px-5 py-1 rounded-full font-serif font-bold text-sm sm:text-base z-10">
             {t('sonAndDaughter')}
           </div>
-          <div className="w-px h-6 bg-[#C19A6B]"></div>
-          <div className="w-[80%] md:w-[60%] h-px bg-[#C19A6B] absolute bottom-0"></div>
+          <div className="w-px h-6 tree-line-v"></div>
+          <div className="w-[80%] md:w-[60%] h-px tree-line-h absolute bottom-0"></div>
         </div>
 
         {/* Middle Level: Sons */}
-        <div className="w-full mt-2">
-          <div className="flex items-center justify-center gap-4 mb-2">
-            <div className="h-px bg-[#C19A6B]/30 flex-grow max-w-[100px]"></div>
-            <h3 className="text-center text-[#1A3636] font-serif font-bold text-2xl sm:text-3xl px-4">{t('sons')}</h3>
-            <div className="h-px bg-[#C19A6B]/30 flex-grow max-w-[100px]"></div>
+        <div data-tour="tree" className="w-full mt-2">
+          <div className="flex items-center justify-center gap-4 mb-3">
+            <div className="h-px tree-line-h flex-grow max-w-[120px]"></div>
+            <h3 data-jessy-heading="true" className="text-center text-[#0F223A] font-serif font-bold text-2xl sm:text-3xl px-4">{t('sons')}</h3>
+            <div className="h-px tree-line-h flex-grow max-w-[120px]"></div>
           </div>
           <div className="grid grid-cols-4 gap-1.5 sm:gap-6 px-1 sm:px-4 w-full max-w-5xl mx-auto justify-items-center">
             {sons.map((m, index) => (
               <div key={m.id} className="flex flex-col items-center w-full">
-                <div className="w-px h-4 sm:h-6 bg-[#C19A6B] mb-0"></div>
+                <div className="w-px h-4 sm:h-6 tree-line-v mb-0"></div>
                 <MemberCard 
                   member={m} 
                   isActive={activeParentId === m.id}
@@ -558,10 +537,11 @@ export default function Home() {
                 />
                 {activeParentId === m.id && (
                   <motion.button
-                    initial={{ opacity: 0, y: -10 }}
-                    animate={{ opacity: 1, y: 0 }}
+                    initial={{ opacity: 0, y: -6, scale: 0.92 }}
+                    animate={{ opacity: 1, y: 0, scale: 1 }}
+                    transition={{ duration: 0.24, ease: [0.22, 1, 0.36, 1] }}
                     onClick={() => navigate(`/member/${m.id}`)}
-                    className="mt-2 text-[10px] bg-[#C19A6B] text-white px-2 py-0.5 rounded-full shadow-sm hover:bg-[#a88358] transition-colors"
+                    className="mt-2 text-[10px] glass-dark-btn text-amber-100 px-2.5 py-0.5 rounded-full cursor-pointer font-semibold"
                   >
                     {t('viewDetails')}
                   </motion.button>
@@ -578,14 +558,14 @@ export default function Home() {
         {daughters.length > 0 && (
           <div className="w-full mt-10">
             <div className="flex items-center justify-center gap-4 mb-4">
-              <div className="h-px bg-[#C19A6B]/30 flex-grow max-w-[100px]"></div>
-              <h3 className="text-center text-[#1A3636] font-serif font-bold text-2xl sm:text-3xl px-4">{t('daughters')}</h3>
-              <div className="h-px bg-[#C19A6B]/30 flex-grow max-w-[100px]"></div>
+              <div className="h-px tree-line-h flex-grow max-w-[120px]"></div>
+              <h3 data-jessy-heading="true" className="text-center text-[#0F223A] font-serif font-bold text-2xl sm:text-3xl px-4">{t('daughters')}</h3>
+              <div className="h-px tree-line-h flex-grow max-w-[120px]"></div>
             </div>
             <div className="grid grid-cols-5 gap-1.5 sm:gap-6 px-1 sm:px-4 w-full max-w-5xl mx-auto justify-items-center">
               {daughters.map((m, index) => (
                 <div key={m.id} className="flex flex-col items-center w-full">
-                  <div className="w-px h-4 sm:h-6 bg-[#C19A6B] mb-0"></div>
+                  <div className="w-px h-4 sm:h-6 tree-line-v mb-0"></div>
                   <MemberCard 
                     member={m} 
                     isActive={activeParentId === m.id}
@@ -593,10 +573,11 @@ export default function Home() {
                   />
                   {activeParentId === m.id && (
                     <motion.button
-                      initial={{ opacity: 0, y: -10 }}
-                      animate={{ opacity: 1, y: 0 }}
+                      initial={{ opacity: 0, y: -6, scale: 0.92 }}
+                      animate={{ opacity: 1, y: 0, scale: 1 }}
+                      transition={{ duration: 0.24, ease: [0.22, 1, 0.36, 1] }}
                       onClick={() => navigate(`/member/${m.id}`)}
-                      className="mt-2 text-[10px] bg-[#C19A6B] text-white px-2 py-0.5 rounded-full shadow-sm hover:bg-[#a88358] transition-colors"
+                      className="mt-2 text-[10px] glass-dark-btn text-amber-100 px-2.5 py-0.5 rounded-full cursor-pointer font-semibold"
                     >
                       {t('viewDetails')}
                     </motion.button>
@@ -611,14 +592,16 @@ export default function Home() {
         )}
       </div>
 
-      {/* Birthday Greetings & Celebration Modal */}
+      {/* Birthday Greetings & Celebration Modal (lazy-loaded only when opened) */}
       <AnimatePresence>
         {showBirthdayModal && (
-          <BirthdayModal 
-            members={members} 
-            isOpen={showBirthdayModal} 
-            onClose={() => setShowBirthdayModal(false)} 
-          />
+          <Suspense fallback={null}>
+            <BirthdayModal 
+              members={members} 
+              isOpen={showBirthdayModal} 
+              onClose={() => setShowBirthdayModal(false)} 
+            />
+          </Suspense>
         )}
       </AnimatePresence>
     </div>

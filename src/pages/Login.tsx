@@ -62,33 +62,33 @@ export const Login: React.FC = () => {
   return (
     <div className="min-h-[85vh] flex items-center justify-center px-4 py-12 relative">
       {/* Decorative ambient background glows */}
-      <div className="absolute top-1/4 left-1/2 -translate-x-1/2 w-96 h-96 bg-amber-400/10 rounded-full blur-3xl pointer-events-none" />
-      <div className="absolute bottom-10 left-10 w-72 h-72 bg-emerald-700/10 rounded-full blur-3xl pointer-events-none" />
+      <div className="absolute top-1/4 left-1/2 -translate-x-1/2 w-96 h-96 rounded-full pointer-events-none" style={{ background: 'radial-gradient(circle, rgba(200,138,91,0.18) 0%, transparent 70%)' }} />
+      <div className="absolute bottom-10 left-10 w-72 h-72 rounded-full pointer-events-none" style={{ background: 'radial-gradient(circle, rgba(14,124,134,0.18) 0%, transparent 70%)' }} />
 
       <div className="w-full max-w-md relative z-10">
         {/* Back Link */}
         <button
           onClick={() => navigate('/')}
-          className="inline-flex items-center gap-2 text-sm text-stone-600 hover:text-emerald-800 transition-colors mb-6 font-medium group cursor-pointer"
+          className="inline-flex items-center gap-2 text-sm text-[#0F223A] hover:text-[#0E7C86] transition-colors mb-6 font-medium group cursor-pointer glass-chip px-3.5 py-1.5 rounded-full"
         >
           <ArrowLeft className="w-4 h-4 transition-transform group-hover:-translate-x-1" />
           <span>{lang === 'en' ? 'Back to Family Tree' : 'ফ্যামিলি রুমে ফিরে যান'}</span>
         </button>
 
-        {/* Master Card */}
-        <div className="bg-white/95 backdrop-blur-md rounded-3xl border border-stone-200/80 shadow-[0_20px_50px_rgba(26,54,54,0.08)] overflow-hidden transition-all duration-300">
+        {/* Master Glass Card */}
+        <div className="glass-panel rounded-3xl overflow-hidden">
           {/* Header Banner */}
-          <div className="bg-gradient-to-r from-[#1A3636] via-[#244c4c] to-[#1A3636] p-8 text-center text-white relative">
-            <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_top,_var(--tw-gradient-stops))] from-amber-400/15 via-transparent to-transparent pointer-events-none" />
+          <div className="bg-gradient-to-r from-[#0C1F38] via-[#133A52] to-[#0E5D68] p-8 text-center text-white relative">
+            <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_top,_var(--tw-gradient-stops))] from-[#E8C99B]/18 via-transparent to-transparent pointer-events-none" />
             
-            <div className="w-16 h-16 mx-auto mb-4 rounded-2xl bg-amber-400/10 border border-amber-300/30 flex items-center justify-center text-amber-300 shadow-inner">
+            <div className="w-16 h-16 mx-auto mb-4 rounded-2xl bg-[#E8C99B]/12 border border-[#E8C99B]/35 flex items-center justify-center text-[#F3DEC0] shadow-inner">
               <ShieldCheck className="w-9 h-9" />
             </div>
 
-            <h1 className="font-serif text-2xl md:text-3xl font-bold tracking-wide text-amber-200 mb-2">
+            <h1 className="font-serif text-2xl md:text-3xl font-bold tracking-wide text-[#F3DEC0] mb-2">
               {lang === 'en' ? 'Admin Verification' : 'অ্যাডমিন ভেরিফিকেশন'}
             </h1>
-            <p className="text-stone-300 text-xs md:text-sm max-w-xs mx-auto leading-relaxed">
+            <p className="text-[#CDE2EC] text-xs md:text-sm max-w-xs mx-auto leading-relaxed">
               {lang === 'en' 
                 ? 'Enter the administrative master code to manage members, timeline & archives.' 
                 : 'পারিবারিক ওয়েবসাইট নিয়ন্ত্রণ ও যাবতীয় তথ্য এডিট করতে অ্যাডমিন কোডটি দিন।'}

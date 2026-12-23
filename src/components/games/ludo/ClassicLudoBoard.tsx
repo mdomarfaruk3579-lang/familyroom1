@@ -648,7 +648,7 @@ export const ClassicLudoBoard: React.FC<ClassicLudoBoardProps> = ({
           })}
         </div>
 
-        <div className="absolute bottom-1 px-2 py-0.5 rounded-md bg-black/40 backdrop-blur-xs text-[9px] sm:text-[10px] font-bold text-white max-w-[85%] truncate shadow-xs">
+        <div className="absolute bottom-1 px-2 py-0.5 rounded-md bg-black/68 text-[9px] sm:text-[10px] font-bold text-white max-w-[85%] truncate shadow-xs">
           {player ? player.name : config.nameBn}
         </div>
       </div>

@@ -3,7 +3,7 @@ import { useParams, Link } from 'react-router-dom';
 import { doc, onSnapshot, collection, query, where, updateDoc } from 'firebase/firestore';
 import { db } from '../firebase';
 import { Member } from '../types';
-import { Calendar, Info, Image as ImageIcon, Edit, ArrowLeft, Heart, Plus, Cake, Phone, Mail, Globe, ChevronDown, ChevronUp, Clock, CheckCircle2 } from 'lucide-react';
+import { Calendar, Info, Image as ImageIcon, Edit, ArrowLeft, Heart, Plus, Cake, Phone, Mail, Globe, ChevronDown, ChevronUp, Clock, CheckCircle2, Crown, Award } from 'lucide-react';
 import { useAuth } from '../AuthContext';
 import { useLanguage } from '../LanguageContext';
 import MemberCard from '../components/MemberCard';
@@ -136,7 +136,7 @@ export default function Profile() {
   if (!member) {
     return (
       <div className="flex justify-center items-center h-[60vh]">
-        <div className="animate-spin rounded-full h-12 w-12 border-4 border-stone-200 border-t-[#1A3636]"></div>
+        <div className="animate-spin rounded-full h-12 w-12 border-4 border-[#0E7C86]/20 border-t-[#0F223A]"></div>
       </div>
     );
   }
@@ -147,29 +147,30 @@ export default function Profile() {
 
   return (
     <motion.div 
-      initial={{ opacity: 0, y: 20 }}
+      initial={{ opacity: 0, y: 14 }}
       animate={{ opacity: 1, y: 0 }}
-      exit={{ opacity: 0, y: -20 }}
+      exit={{ opacity: 0, y: -12 }}
+      transition={{ duration: 0.24, ease: [0.22, 1, 0.36, 1] }}
       className="max-w-4xl mx-auto py-8 px-4"
     >
       <div className="flex items-center justify-between flex-wrap gap-3 mb-6">
-        <Link to="/" className="inline-flex items-center gap-2 text-[#1A3636] hover:text-amber-700 font-medium transition-colors cursor-pointer">
-          <ArrowLeft className="w-5 h-5" /> {t('backToFamilyTree')}
+        <Link to="/" className="inline-flex items-center gap-2 text-[#0F223A] hover:text-[#0E7C86] font-medium transition-colors cursor-pointer glass-chip px-3.5 py-1.5 rounded-full text-sm">
+          <ArrowLeft className="w-4 h-4" /> {t('backToFamilyTree')}
         </Link>
         <Link 
           to="/islamic" 
-          className="inline-flex items-center gap-2 px-4 py-1.5 sm:py-2 rounded-full bg-gradient-to-r from-[#0d342a] via-[#13493b] to-[#0c3127] text-amber-200 border border-amber-400/50 hover:border-amber-300 shadow-md hover:shadow-lg hover:scale-105 active:scale-95 transition-all text-xs sm:text-sm font-semibold group cursor-pointer"
+          className="glass-dark-btn glass-shimmer glass-shimmer-dark inline-flex items-center gap-2 px-4 py-1.5 sm:py-2 rounded-full text-[#F3DEC0] hover:scale-105 active:scale-95 transition-all text-xs sm:text-sm font-semibold group cursor-pointer"
         >
           <span className="text-base group-hover:rotate-12 transition-transform">🌙</span>
           <span className="tracking-wide">ফ্যামিলি ইসলামিক</span>
         </Link>
       </div>
 
-      <div className="bg-white rounded-3xl shadow-lg p-6 sm:p-8 border border-stone-200 relative">
+      <div className="glass-panel rounded-3xl p-6 sm:p-8 relative">
         {isAdmin && (
           <Link 
             to={`/admin?edit=${member.id}`}
-            className="absolute top-6 right-6 flex items-center gap-1.5 bg-amber-400 hover:bg-amber-500 text-stone-900 px-3.5 py-1.5 sm:px-4 sm:py-2 rounded-full transition-colors shadow-xs text-xs sm:text-sm font-semibold cursor-pointer"
+            className="absolute top-6 right-6 flex items-center gap-1.5 bg-gradient-to-r from-[#E8C99B] to-[#D4A673] hover:brightness-105 text-[#0F223A] px-3.5 py-1.5 sm:px-4 sm:py-2 rounded-full transition-all shadow-xs text-xs sm:text-sm font-semibold cursor-pointer"
           >
             <Edit className="w-4 h-4" /> {t('editProfile')}
           </Link>
@@ -180,7 +181,7 @@ export default function Profile() {
             initial={{ scale: 0.9, opacity: 0 }}
             animate={{ scale: 1, opacity: 1 }}
             transition={{ delay: 0.2 }}
-            className="w-36 h-36 sm:w-44 sm:h-44 rounded-full overflow-hidden border-4 border-amber-400/30 shadow-md shrink-0 bg-stone-100"
+            className="w-36 h-36 sm:w-44 sm:h-44 rounded-full overflow-hidden border-4 border-white/85 ring-2 ring-[#0E7C86]/45 shadow-xl shrink-0 bg-[#E8F1F5]"
           >
             {member.photoUrl ? (
               <img src={member.photoUrl} alt={member.name} className="w-full h-full object-cover" referrerPolicy="no-referrer" />
@@ -190,15 +191,15 @@ export default function Profile() {
           </motion.div>
           
           <div className="flex-1 text-center md:text-left">
-            <h1 className="text-3xl sm:text-4xl font-serif font-bold text-[#1A3636] mb-0.5">
+            <h1 className="text-3xl sm:text-4xl font-serif font-bold text-[#0F223A] mb-0.5">
               {member.name}
             </h1>
             {member.nameEn && (
-              <p className="text-sm sm:text-base font-serif italic text-amber-800 font-medium mb-3 tracking-wide">
+              <p className="text-sm sm:text-base font-serif italic text-[#0E7C86] font-medium mb-3 tracking-wide">
                 {member.nameEn}
               </p>
             )}
-            <div className="inline-block px-3.5 py-1 bg-[#1A3636] text-amber-200 rounded-full font-medium mb-4 tracking-wide text-xs sm:text-sm shadow-xs">
+            <div className="inline-block px-3.5 py-1 bg-gradient-to-r from-[#0F2442] to-[#0E5D68] text-[#F3DEC0] rounded-full font-medium mb-4 tracking-wide text-xs sm:text-sm shadow-xs">
               {translateRole(member.role)}
             </div>
             
@@ -235,6 +236,17 @@ export default function Profile() {
                 <div className="flex items-center gap-1.5 font-medium text-stone-800 text-xs sm:text-sm">
                   <Heart className="w-3.5 h-3.5 text-rose-500 shrink-0" />
                   <span>বৈবাহিক অবস্থা: <strong>{member.maritalStatus}</strong></span>
+                </div>
+              )}
+
+              {member.unmarriedRole && member.unmarriedRole.trim() && (
+                <div className="inline-flex items-center gap-1.5 font-bold text-[#0B5A62] bg-gradient-to-r from-[#0E7C86]/12 to-[#E8C99B]/28 border border-[#0E7C86]/30 px-3 py-1 rounded-full text-xs w-fit">
+                  {member.unmarriedRole.includes('সভাপতি') && !member.unmarriedRole.includes('সহ') ? (
+                    <Crown className="w-3.5 h-3.5 text-[#B57642]" />
+                  ) : (
+                    <Award className="w-3.5 h-3.5 text-[#0E7C86]" />
+                  )}
+                  <span>{member.unmarriedRole}</span>
                 </div>
               )}
 
@@ -335,9 +347,9 @@ export default function Profile() {
             
             {/* Bio with compact 'See more' toggle */}
             {member.bio && (
-              <div className="bg-stone-50 p-4 rounded-2xl border border-stone-200 text-left transition-all">
+              <div className="glass-card p-4 rounded-2xl text-left">
                 <div className="flex items-center justify-between mb-1.5">
-                  <div className="flex items-center gap-2 font-bold text-[#1A3636] text-xs sm:text-sm">
+                  <div className="flex items-center gap-2 font-bold text-[#0F223A] text-xs sm:text-sm">
                     <Info className="w-4 h-4 text-amber-600" />
                     <span>{t('shortBio')}</span>
                   </div>
@@ -381,7 +393,7 @@ export default function Profile() {
           <div className="mt-8 pt-6 border-t border-stone-200">
             {/* Header with normal font & size matching other sections */}
             <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
-              <div className="flex items-center gap-2 font-bold text-[#1A3636] text-xs sm:text-sm">
+              <div className="flex items-center gap-2 font-bold text-[#0F223A] text-xs sm:text-sm">
                 <Calendar className="w-4 h-4 text-amber-600" />
                 <span>{t('timelineTitle')}</span>
               </div>
@@ -432,7 +444,7 @@ export default function Profile() {
                     <div className="absolute -left-[29px] sm:-left-[33px] top-2.5 w-2.5 h-2.5 rounded-full bg-amber-500 border-2 border-white shadow-xs ring-2 ring-amber-200/60 group-hover:scale-125 transition-transform z-10" />
                     
                     {/* Compact Unique Milestone Card */}
-                    <div className="bg-gradient-to-br from-amber-50/25 via-stone-50/70 to-white hover:from-white hover:to-amber-50/40 p-2 sm:p-2.5 rounded-xl border border-amber-200/60 hover:border-amber-400/80 shadow-2xs transition-all">
+                    <div className="glass-card glass-shimmer p-2.5 sm:p-3 rounded-xl">
                       <div className="flex items-center justify-between gap-2 mb-0.5">
                         <div className="inline-flex items-center gap-1 text-[9px] sm:text-[10px] font-mono font-bold text-amber-900 bg-amber-100/80 px-1.5 py-0.2 rounded-md">
                           <Clock className="w-2.5 h-2.5 text-amber-700" />
@@ -479,7 +491,7 @@ export default function Profile() {
         {/* Gallery */}
         {member.gallery && member.gallery.length > 0 && (
           <div className="mt-8 pt-6 border-t border-stone-200">
-            <div className="flex items-center gap-2 font-serif font-bold text-lg text-[#1A3636] mb-4">
+            <div className="flex items-center gap-2 font-serif font-bold text-lg text-[#0F223A] mb-4">
               <ImageIcon className="w-5 h-5 text-amber-600" />
               <span>{t('familyGallery')}</span>
             </div>
@@ -496,7 +508,7 @@ export default function Profile() {
 
       {/* Immediate Family Section (নিকটাত্মীয়) */}
       <div className="mt-12">
-        <h2 className="text-xl sm:text-2xl font-serif font-bold text-[#1A3636] mb-6 flex items-center gap-2 border-b border-stone-200 pb-2">
+        <h2 className="text-xl sm:text-2xl font-serif font-bold text-[#0F223A] mb-6 flex items-center gap-2 border-b border-stone-200 pb-2">
           <Heart className="w-5 h-5 sm:w-6 sm:h-6 text-amber-600" /> 
           <span>{lang === 'bn' ? 'নিকটাত্মীয়' : 'Immediate Family'}</span>
         </h2>
@@ -509,7 +521,7 @@ export default function Profile() {
               {father ? (
                 <MemberCard member={father} />
               ) : (
-                <div className="w-20 sm:w-24 p-3 rounded-2xl bg-amber-50 border border-amber-200 text-center shadow-xs flex flex-col items-center justify-center">
+                <div className="w-20 sm:w-24 p-3 rounded-2xl glass-card text-center flex flex-col items-center justify-center">
                   <div className="w-10 h-10 rounded-full bg-amber-200/80 flex items-center justify-center font-bold text-amber-900 mb-1 text-xs">
                     {member.fatherName?.slice(0, 1)}
                   </div>
@@ -527,7 +539,7 @@ export default function Profile() {
               {mother ? (
                 <MemberCard member={mother} />
               ) : (
-                <div className="w-20 sm:w-24 p-3 rounded-2xl bg-rose-50 border border-rose-200 text-center shadow-xs flex flex-col items-center justify-center">
+                <div className="w-20 sm:w-24 p-3 rounded-2xl glass-card text-center flex flex-col items-center justify-center">
                   <div className="w-10 h-10 rounded-full bg-rose-200/80 flex items-center justify-center font-bold text-rose-900 mb-1 text-xs">
                     {member.motherName?.slice(0, 1)}
                   </div>

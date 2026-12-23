@@ -14,7 +14,7 @@ service cloud.firestore {
     }
     
     function isValidMember(data) {
-      let allowedFields = ['name', 'nameEn', 'role', 'type', 'order', 'birthYear', 'deathYear', 'bio', 'photoUrl', 'parentId', 'spouseId', 'gender', 'gallery', 'createdAt', 'dob', 'phone', 'email', 'socialLinks', 'timeline', 'timelineEnded', 'currentlyLiveIn', 'maritalStatus', 'fatherId', 'fatherName', 'motherId', 'motherName', 'isDeceased', 'isChild', 'childAgeCategory', 'marriageDate'];
+      let allowedFields = ['name', 'nameEn', 'role', 'type', 'order', 'birthYear', 'deathYear', 'bio', 'photoUrl', 'parentId', 'spouseId', 'gender', 'gallery', 'createdAt', 'dob', 'phone', 'email', 'socialLinks', 'timeline', 'timelineEnded', 'currentlyLiveIn', 'maritalStatus', 'unmarriedRole', 'unmarriedOrder', 'fatherId', 'fatherName', 'motherId', 'motherName', 'isDeceased', 'isChild', 'childAgeCategory', 'marriageDate'];
       return data.keys().hasOnly(allowedFields) &&
              data.keys().hasAll(['name', 'role', 'type', 'order']) &&
              data.name is string && data.name.size() > 0 && data.name.size() < 100 &&
@@ -31,6 +31,8 @@ service cloud.firestore {
              (!('dob' in data) || (data.dob is string && data.dob.size() <= 30)) &&
              (!('currentlyLiveIn' in data) || (data.currentlyLiveIn is string && data.currentlyLiveIn.size() <= 100)) &&
              (!('maritalStatus' in data) || (data.maritalStatus is string && data.maritalStatus.size() <= 50)) &&
+             (!('unmarriedRole' in data) || data.unmarriedRole == null || (data.unmarriedRole is string && data.unmarriedRole.size() <= 100)) &&
+             (!('unmarriedOrder' in data) || data.unmarriedOrder == null || data.unmarriedOrder is number) &&
              (!('fatherId' in data) || data.fatherId == null || (data.fatherId is string && data.fatherId.size() <= 100)) &&
              (!('fatherName' in data) || (data.fatherName is string && data.fatherName.size() <= 120)) &&
              (!('motherId' in data) || data.motherId == null || (data.motherId is string && data.motherId.size() <= 100)) &&

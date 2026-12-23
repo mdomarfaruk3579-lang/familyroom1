@@ -16,33 +16,45 @@
     <link rel="icon" type="image/svg+xml" href="/icon.svg" />
     <link rel="alternate icon" href="/favicon.ico" />
 
-    <!-- Cache-Control Meta Tags -->
-    <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
-    <meta http-equiv="Pragma" content="no-cache" />
-    <meta http-equiv="Expires" content="0" />
-
-    <!-- Google Fonts: Bengali + Ultra-Premium English (Cormorant Garamond, Great Vibes, Playfair Display, Plus Jakarta Sans, Cinzel) -->
+    <!-- Google Fonts: fast direct load with display=swap so Bengali & English text never renders invisible -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@500;600;700;800;900&family=Cormorant+Garamond:ital,wght@0,400;0,600;0,700;1,400;1,600&family=Great+Vibes&family=Hind+Siliguri:wght@300;400;500;600;700&family=Noto+Serif+Bengali:wght@400;500;600;700;800&family=Playfair+Display:ital,wght@0,400;0,600;0,700;0,800;1,400;1,600;1,700&family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700&family=Cormorant+Garamond:wght@600;700&family=Hind+Siliguri:wght@400;500;600;700&family=Noto+Serif+Bengali:wght@600;700&family=Playfair+Display:wght@600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
   </head>
-  <body>
-    <!-- Automatic Cleanup of Old Service Workers & Cache (Ensures Main Domain Loads New Updates Instantly) -->
+  <body style="background-color:#EBF0F7;">
+    <!-- One-time Safe Cleanup of Legacy Service Workers & Caches -->
     <script>
-      if ('serviceWorker' in navigator) {
-        navigator.serviceWorker.getRegistrations().then(function(registrations) {
-          for (var r of registrations) {
-            r.unregister();
+      try {
+        if (!sessionStorage.getItem('fr_sw_cleaned')) {
+          sessionStorage.setItem('fr_sw_cleaned', '1');
+          if ('serviceWorker' in navigator && navigator.serviceWorker && navigator.serviceWorker.getRegistrations) {
+            navigator.serviceWorker.getRegistrations().then(function(registrations) {
+              for (var i = 0; i < registrations.length; i++) {
+                registrations[i].unregister().catch(function() {});
+              }
+            }).catch(function() {});
+          }
+          if ('caches' in window && window.caches && window.caches.keys) {
+            caches.keys().then(function(names) {
+              for (var i = 0; i < names.length; i++) {
+                caches.delete(names[i]).catch(function() {});
+              }
+            }).catch(function() {});
+          }
+        }
+      } catch (e) {}
+      try {
+        window.addEventListener('error', function(event) {
+          var msg = (event && event.message) ? String(event.message) : '';
+          if (!msg || /WebSocket|HMR|ResizeObserver|Script error|favicon/i.test(msg)) return;
+          var root = document.getElementById('root');
+          if (root && root.childNodes.length === 0) {
+            root.innerHTML = '<div style="min-height:100vh;display:flex;align-items:center;justify-content:center;padding:20px;font-family:system-ui,sans-serif;background:#EBF0F7;color:#0F223A;text-align:center;"><div style="max-width:420px;background:#fff;padding:24px;border-radius:18px;box-shadow:0 12px 32px rgba(15,34,58,.12);border:1px solid rgba(14,124,134,.25);"><h2 style="margin:0 0 8px;font-size:18px;">পেজটি লোড করতে সমস্যা হয়েছে</h2><p style="margin:0;font-size:12px;color:#475569;word-break:break-word;"></p></div></div>';
+            var p = root.querySelector('p');
+            if (p) p.textContent = msg;
           }
         });
-      }
-      if ('caches' in window) {
-        caches.keys().then(function(names) {
-          for (var name of names) {
-            caches.delete(name);
-          }
-        });
-      }
+      } catch (e) {}
     </script>
     <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>

@@ -29,6 +29,18 @@
           "type": "string",
           "description": "Country where the member currently lives"
         },
+        "maritalStatus": {
+          "type": "string",
+          "description": "Marital status (e.g., বিবাহিত, অবিবাহিত)"
+        },
+        "unmarriedRole": {
+          "type": "string",
+          "description": "Designation inside অবিবাহিত সংঘ (e.g., সভাপতি, অবিবাহিত সংঘ, সদস্য)"
+        },
+        "unmarriedOrder": {
+          "type": "number",
+          "description": "Sort priority inside অবিবাহিত সংঘ"
+        },
         "phone": {
           "type": "string",
           "description": "Phone number"

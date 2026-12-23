@@ -1,53 +1,72 @@
+import { lazy, Suspense } from 'react';
 import { BrowserRouter as Router, Routes, Route } from 'react-router-dom';
 import { AuthProvider } from './AuthContext';
 import { LanguageProvider } from './LanguageContext';
 import Home from './pages/Home';
-import Admin from './pages/Admin';
-import Profile from './pages/Profile';
-import Gallery from './pages/Gallery';
-import Statistics from './pages/Statistics';
-import Calculator from './pages/Calculator';
-import AboutUs from './pages/AboutUs';
-import Login from './pages/Login';
-import IslamicHub from './pages/IslamicHub';
-import FamilyGames from './pages/FamilyGames';
 import Navbar from './components/Navbar';
 import Footer from './components/Footer';
 import BackgroundAnimation from './components/BackgroundAnimation';
-import SeasonalAtmosphere from './components/SeasonalAtmosphere';
-import { SeasonProvider } from './context/SeasonContext';
 import { OfflineIndicator } from './components/OfflineIndicator';
+
+const WinterSnowfall = lazy(() => import('./components/WinterSnowfall'));
+const OnboardingTour = lazy(() => import('./components/OnboardingTour'));
+
+const Admin = lazy(() => import('./pages/Admin'));
+const Profile = lazy(() => import('./pages/Profile'));
+const Gallery = lazy(() => import('./pages/Gallery'));
+const Statistics = lazy(() => import('./pages/Statistics'));
+const AboutUs = lazy(() => import('./pages/AboutUs'));
+const Login = lazy(() => import('./pages/Login'));
+const IslamicHub = lazy(() => import('./pages/IslamicHub'));
+const FamilyGames = lazy(() => import('./pages/FamilyGames'));
+const InvitationStudioPage = lazy(() => import('./modules/invitation-studio/pages/InvitationStudioPage'));
+const PublicInvitationPage = lazy(() => import('./modules/invitation-studio/pages/PublicInvitationPage'));
+
+function PageLoader() {
+  return (
+    <div className="flex justify-center items-center min-h-[45vh]">
+      <div className="w-10 h-10 rounded-full border-4 border-[#0E7C86]/20 border-t-[#0F223A] animate-spin" />
+    </div>
+  );
+}
 
 export default function App() {
   return (
     <LanguageProvider>
       <AuthProvider>
-        <SeasonProvider>
-          <Router>
-            <div className="min-h-screen bg-[#F7F5F0] text-[#2A2421] font-sans relative flex flex-col transition-colors duration-300">
-              <BackgroundAnimation />
-              <SeasonalAtmosphere />
-              <Navbar />
+        <Router>
+          <div className="min-h-screen bg-transparent text-[#1F2A28] font-sans relative flex flex-col">
+            <BackgroundAnimation />
+            <Suspense fallback={null}>
+              <WinterSnowfall />
+            </Suspense>
+            <Navbar />
             <main className="flex-grow p-3 sm:p-4 md:p-8 relative z-10">
-              <Routes>
-                <Route path="/" element={<Home />} />
-                <Route path="/login" element={<Login />} />
-                <Route path="/admin" element={<Admin />} />
-                <Route path="/member/:id" element={<Profile />} />
-                <Route path="/gallery" element={<Gallery />} />
-                <Route path="/statistics" element={<Statistics />} />
-                <Route path="/calculator" element={<Calculator />} />
-                <Route path="/about" element={<AboutUs />} />
-                <Route path="/islamic" element={<IslamicHub />} />
-                <Route path="/islamic/*" element={<IslamicHub />} />
-                <Route path="/games" element={<FamilyGames />} />
-              </Routes>
+              <Suspense fallback={<PageLoader />}>
+                <Routes>
+                  <Route path="/" element={<Home />} />
+                  <Route path="/login" element={<Login />} />
+                  <Route path="/admin" element={<Admin />} />
+                  <Route path="/member/:id" element={<Profile />} />
+                  <Route path="/gallery" element={<Gallery />} />
+                  <Route path="/statistics" element={<Statistics />} />
+                  <Route path="/about" element={<AboutUs />} />
+                  <Route path="/islamic" element={<IslamicHub />} />
+                  <Route path="/islamic/*" element={<IslamicHub />} />
+                  <Route path="/games" element={<FamilyGames />} />
+                  <Route path="/invitations" element={<InvitationStudioPage />} />
+                  <Route path="/invitations/*" element={<InvitationStudioPage />} />
+                  <Route path="/invite/:slug" element={<PublicInvitationPage />} />
+                </Routes>
+              </Suspense>
             </main>
             <Footer />
             <OfflineIndicator />
+            <Suspense fallback={null}>
+              <OnboardingTour />
+            </Suspense>
           </div>
         </Router>
-        </SeasonProvider>
       </AuthProvider>
     </LanguageProvider>
   );

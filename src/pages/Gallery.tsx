@@ -157,7 +157,7 @@ export default function Gallery() {
   if (loading) {
     return (
       <div className="flex justify-center items-center h-[60vh]">
-        <div className="animate-spin rounded-full h-12 w-12 border-4 border-[#EAE6DF] border-t-[#1A3636]"></div>
+        <div className="animate-spin rounded-full h-12 w-12 border-4 border-[#0E7C86]/20 border-t-[#0F223A]"></div>
       </div>
     );
   }
@@ -172,23 +172,23 @@ export default function Gallery() {
         <motion.h1 
           initial={{ y: -20, opacity: 0 }}
           animate={{ y: 0, opacity: 1 }}
-          className="text-3xl sm:text-4xl font-serif font-bold text-[#1A3636] mb-3 flex items-center justify-center gap-3"
+          className="text-3xl sm:text-4xl font-serif font-bold bg-gradient-to-r from-[#0F223A] via-[#0E6E78] to-[#B56E4B] bg-clip-text text-transparent mb-3 flex items-center justify-center gap-3"
         >
-          <ImageIcon className="w-8 h-8 text-[#C19A6B]" /> {t('gallery')}
+          <ImageIcon className="w-8 h-8 text-[#0E7C86]" /> {t('gallery')}
         </motion.h1>
         <motion.p 
           initial={{ y: 20, opacity: 0 }}
           animate={{ y: 0, opacity: 1 }}
           transition={{ delay: 0.2 }}
-          className="text-[#736B65] max-w-2xl mx-auto text-sm sm:text-base"
+          className="text-[#3E5168] max-w-2xl mx-auto text-sm sm:text-base"
         >
           {lang === 'bn' ? 'আমাদের পরিবারের সুন্দর স্মৃতি ও মুহূর্তগুলো।' : 'Precious moments and cherished memories of our family.'}
         </motion.p>
         
         {isAdmin && (
           <div className="mt-6 flex justify-center">
-            <label className="cursor-pointer bg-[#1A3636] hover:bg-[#2E7D61] text-white px-5 sm:px-6 py-2.5 sm:py-3 rounded-full font-bold shadow-md transition-all flex items-center gap-2 text-sm sm:text-base">
-              <Plus className="w-5 h-5" /> {uploading ? (lang === 'bn' ? 'আপলোড হচ্ছে...' : 'Uploading...') : (lang === 'bn' ? 'নতুন ছবি যোগ করুন' : 'Add New Photo')}
+            <label className="glass-dark-btn glass-shimmer glass-shimmer-dark cursor-pointer text-white px-5 sm:px-6 py-2.5 sm:py-3 rounded-full font-bold transition-all flex items-center gap-2 text-sm sm:text-base">
+              <Plus className="w-5 h-5 text-[#E8C99B]" /> {uploading ? (lang === 'bn' ? 'আপলোড হচ্ছে...' : 'Uploading...') : (lang === 'bn' ? 'নতুন ছবি যোগ করুন' : 'Add New Photo')}
               <input type="file" accept="image/*" className="hidden" onChange={handleImageUpload} disabled={uploading} ref={fileInputRef} />
             </label>
           </div>
@@ -200,17 +200,17 @@ export default function Gallery() {
           {photos.map((photo, idx) => (
             <motion.div 
               key={photo.id} 
-              initial={{ scale: 0.9, opacity: 0 }}
+              initial={{ scale: 0.95, opacity: 0 }}
               animate={{ scale: 1, opacity: 1 }}
-              transition={{ delay: idx * 0.05 }}
-              whileHover={{ y: -5 }}
+              transition={{ delay: Math.min(idx * 0.03, 0.24), duration: 0.24, ease: [0.22, 1, 0.36, 1] }}
+              whileHover={{ y: -5, scale: 1.02 }}
               onClick={() => setSelectedPhoto(photo)}
-              className="group relative aspect-square rounded-2xl sm:rounded-3xl overflow-hidden shadow-sm border border-[#EAE6DF] bg-white cursor-pointer"
+              className="group relative aspect-square rounded-2xl sm:rounded-3xl overflow-hidden glass-card glass-shimmer p-1.5 cursor-pointer"
             >
               <img 
                 src={photo.url} 
                 alt="Gallery" 
-                className="w-full h-full object-cover transition-transform duration-700 group-hover:scale-110" 
+                className="w-full h-full object-cover rounded-[14px] sm:rounded-[20px] transition-transform duration-700 group-hover:scale-105" 
                 referrerPolicy="no-referrer" 
               />
               {isAdmin && (
@@ -228,10 +228,10 @@ export default function Gallery() {
         <motion.div 
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
-          className="text-center py-20 bg-white rounded-3xl border border-[#EAE6DF] shadow-sm"
+          className="text-center py-20 glass-panel rounded-3xl"
         >
           <ImageIcon className="w-16 h-16 mx-auto text-[#d8d2c9] mb-4" />
-          <h3 className="text-xl font-serif font-bold text-[#1A3636] mb-2">গ্যালারিতে কোনো ছবি নেই</h3>
+          <h3 className="text-xl font-serif font-bold text-[#0F223A] mb-2">গ্যালারিতে কোনো ছবি নেই</h3>
           <p className="text-[#888]">অ্যাডমিন প্যানেল থেকে ছবি আপলোড করলে এখানে দেখা যাবে।</p>
         </motion.div>
       )}
@@ -243,12 +243,12 @@ export default function Gallery() {
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
-            className="fixed inset-0 z-[70] flex flex-col items-center justify-center bg-black/92 p-4 pt-20 sm:pt-22 backdrop-blur-md"
+            className="fixed inset-0 z-[70] flex flex-col items-center justify-center bg-black/94 p-4 pt-20 sm:pt-22"
             onClick={() => setSelectedPhoto(null)}
           >
             {/* Top Action Bar - Positioned clearly below the app's header bar */}
             <div 
-              className="fixed top-18 sm:top-20 right-4 sm:right-8 z-[75] flex items-center gap-2.5 bg-stone-900/85 border border-white/20 px-3.5 py-1.5 rounded-full backdrop-blur-lg shadow-2xl"
+              className="fixed top-18 sm:top-20 right-4 sm:right-8 z-[75] flex items-center gap-2.5 bg-stone-900/95 border border-white/20 px-3.5 py-1.5 rounded-full shadow-2xl"
               onClick={(e) => e.stopPropagation()}
             >
               <button
@@ -287,7 +287,7 @@ export default function Gallery() {
               {isAdmin && (
                 <button
                   onClick={(e) => handleDeleteClick(e, selectedPhoto.id)}
-                  className="absolute bottom-2 right-2 sm:bottom-4 sm:right-4 bg-red-600/90 hover:bg-red-600 text-white p-3 rounded-full backdrop-blur-md transition-all shadow-xl active:scale-95"
+                  className="absolute bottom-2 right-2 sm:bottom-4 sm:right-4 bg-red-600/95 hover:bg-red-600 text-white p-3 rounded-full transition-all shadow-xl active:scale-95"
                   title="Delete Image"
                 >
                   <Trash2 className="w-5 h-5" />
@@ -305,20 +305,20 @@ export default function Gallery() {
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
-            className="fixed inset-0 z-[100] flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm"
+            className="fixed inset-0 z-[100] flex items-center justify-center bg-black/78 p-4"
             onClick={() => setPhotoToDelete(null)}
           >
             <motion.div
               initial={{ scale: 0.9, y: 20 }}
               animate={{ scale: 1, y: 0 }}
               exit={{ scale: 0.9, y: 20 }}
-              className="bg-white rounded-3xl p-6 sm:p-8 max-w-sm w-full shadow-2xl text-center"
+              className="glass-panel rounded-3xl p-6 sm:p-8 max-w-sm w-full text-center"
               onClick={(e) => e.stopPropagation()}
             >
               <div className="w-16 h-16 bg-red-100 text-red-500 rounded-full flex items-center justify-center mx-auto mb-4">
                 <Trash2 className="w-8 h-8" />
               </div>
-              <h3 className="text-xl font-bold text-[#1A3636] mb-2">ছবি মুছুন</h3>
+              <h3 className="text-xl font-bold text-[#0F223A] mb-2">ছবি মুছুন</h3>
               <p className="text-[#736B65] mb-6">আপনি কি নিশ্চিত যে এই ছবিটি গ্যালারি থেকে মুছে ফেলতে চান?</p>
               
               <div className="flex gap-3 justify-center">

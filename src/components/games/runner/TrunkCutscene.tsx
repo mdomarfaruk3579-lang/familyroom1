@@ -52,7 +52,7 @@ export const TrunkCutscene: React.FC<TrunkCutsceneProps> = ({
   const grandfather = members.find((m) => m.type === 'grandpa') || members[0];
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-stone-950/85 backdrop-blur-md overflow-y-auto">
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-stone-950/92 overflow-y-auto">
       <div className="w-full max-w-lg bg-[#FAF9F6] border-2 border-[#D6BD98] rounded-3xl p-6 sm:p-8 text-center shadow-2xl relative my-auto">
         
         {/* STAGE 1 & 2: Key Fragments Merging & Lock Opening Animation */}

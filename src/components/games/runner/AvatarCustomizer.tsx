@@ -5,6 +5,12 @@ import { Camera, Trash2, ArrowRight, ArrowLeft, RotateCw, Check, Sparkles, Shiel
 import { RunnerConfig } from './types';
 import { processFacePhoto, saveRunnerConfig, deleteCustomFacePhoto } from './facePipeline';
 import { createCharacter, CharacterRig, animateRunning } from './characterMesh';
+import {
+  probeWebGL,
+  disposeObject3D,
+  disposeWebGLRenderer,
+  scheduleAfterDraw,
+} from './webglUtils';
 
 interface AvatarCustomizerProps {
   initialConfig: RunnerConfig;
@@ -20,6 +26,7 @@ export const AvatarCustomizer: React.FC<AvatarCustomizerProps> = ({
   const [config, setConfig] = useState<RunnerConfig>(initialConfig);
   const [isProcessing, setIsProcessing] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [webglFallback, setWebglFallback] = useState(false);
 
   const mountRef = useRef<HTMLDivElement | null>(null);
   const rigRef = useRef<CharacterRig | null>(null);
@@ -28,13 +35,43 @@ export const AvatarCustomizer: React.FC<AvatarCustomizerProps> = ({
   const cameraRef = useRef<THREE.PerspectiveCamera | null>(null);
   const isDraggingRef = useRef(false);
   const prevMouseXRef = useRef(0);
+  const configRef = useRef<RunnerConfig>(config);
+  configRef.current = config;
 
   // Initialize Three.js 3D Preview
   useEffect(() => {
     if (!mountRef.current) return;
     const container = mountRef.current;
+    const probe = probeWebGL();
+    if (!probe.supported) {
+      setWebglFallback(true);
+      return;
+    }
+
     const width = container.clientWidth || 320;
     const height = 360;
+
+    let renderer: THREE.WebGLRenderer;
+    try {
+      renderer = new THREE.WebGLRenderer({
+        antialias: !probe.isSoftwareGl,
+        alpha: true,
+        powerPreference: 'high-performance',
+      });
+    } catch {
+      setWebglFallback(true);
+      return;
+    }
+
+    renderer.outputColorSpace = THREE.SRGBColorSpace;
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.05;
+    renderer.setSize(width, height);
+    renderer.setPixelRatio(probe.isSoftwareGl ? 1 : Math.min(window.devicePixelRatio, 2));
+    renderer.shadowMap.enabled = !probe.isSoftwareGl;
+    container.innerHTML = '';
+    container.appendChild(renderer.domElement);
+    rendererRef.current = renderer;
 
     const scene = new THREE.Scene();
     scene.background = new THREE.Color(0xf5f3ee);
@@ -44,21 +81,13 @@ export const AvatarCustomizer: React.FC<AvatarCustomizerProps> = ({
     camera.position.set(0, 1.4, 3.8);
     cameraRef.current = camera;
 
-    const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
-    renderer.setSize(width, height);
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
-    renderer.shadowMap.enabled = true;
-    container.innerHTML = '';
-    container.appendChild(renderer.domElement);
-    rendererRef.current = renderer;
-
     // Soft Studio Lighting
     const hemiLight = new THREE.HemisphereLight(0xffffff, 0xd6bd98, 1.2);
     scene.add(hemiLight);
 
     const dirLight = new THREE.DirectionalLight(0xfffbeb, 1.5);
     dirLight.position.set(3, 5, 4);
-    dirLight.castShadow = true;
+    dirLight.castShadow = !probe.isSoftwareGl;
     scene.add(dirLight);
 
     const backLight = new THREE.DirectionalLight(0xbbf7d0, 0.8);
@@ -71,25 +100,44 @@ export const AvatarCustomizer: React.FC<AvatarCustomizerProps> = ({
       new THREE.MeshStandardMaterial({ color: 0xe5e5e5, roughness: 0.8 })
     );
     ground.position.y = -0.05;
-    ground.receiveShadow = true;
+    ground.receiveShadow = !probe.isSoftwareGl;
     scene.add(ground);
 
     // Initial character
-    const rig = createCharacter(config, true);
+    const rig = createCharacter(configRef.current, true);
     scene.add(rig.root);
     rigRef.current = rig;
 
-    // Animation Loop
-    let animId: number;
+    let cancelled = false;
+    let contextLost = false;
+    let animId = 0;
+    let timerId = 0;
     const clock = new THREE.Clock();
 
+    const handleContextLost = (e: Event) => {
+      e.preventDefault();
+      contextLost = true;
+      setWebglFallback(true);
+    };
+    const handleContextRestored = () => {
+      contextLost = false;
+      setWebglFallback(false);
+    };
+    renderer.domElement.addEventListener('webglcontextlost', handleContextLost, false);
+    renderer.domElement.addEventListener('webglcontextrestored', handleContextRestored, false);
+
     const animate = () => {
-      animId = requestAnimationFrame(animate);
+      if (cancelled || contextLost) return;
       const elapsedTime = clock.getElapsedTime();
       if (rigRef.current) {
         animateRunning(rigRef.current, elapsedTime, 0.6);
       }
       renderer.render(scene, camera);
+      if (probe.isSoftwareGl) {
+        scheduleAfterDraw(renderer, animate, (id) => { timerId = id; }, () => cancelled || contextLost);
+      } else {
+        animId = requestAnimationFrame(animate);
+      }
     };
     animate();
 
@@ -133,14 +181,22 @@ export const AvatarCustomizer: React.FC<AvatarCustomizerProps> = ({
     window.addEventListener('touchend', onTouchEnd);
 
     return () => {
+      cancelled = true;
       cancelAnimationFrame(animId);
+      window.clearTimeout(timerId);
+      renderer.domElement.removeEventListener('webglcontextlost', handleContextLost);
+      renderer.domElement.removeEventListener('webglcontextrestored', handleContextRestored);
       container.removeEventListener('mousedown', onMouseDown);
       window.removeEventListener('mousemove', onMouseMove);
       window.removeEventListener('mouseup', onMouseUp);
       container.removeEventListener('touchstart', onTouchStart);
       window.removeEventListener('touchmove', onTouchMove);
       window.removeEventListener('touchend', onTouchEnd);
-      renderer.dispose();
+      disposeObject3D(scene);
+      disposeWebGLRenderer(renderer);
+      rendererRef.current = null;
+      sceneRef.current = null;
+      rigRef.current = null;
       if (container.contains(renderer.domElement)) {
         container.removeChild(renderer.domElement);
       }
@@ -155,6 +211,7 @@ export const AvatarCustomizer: React.FC<AvatarCustomizerProps> = ({
 
     if (rigRef.current) {
       scene.remove(rigRef.current.root);
+      disposeObject3D(rigRef.current.root);
     }
 
     const newRig = createCharacter(config, true);
@@ -269,14 +326,41 @@ export const AvatarCustomizer: React.FC<AvatarCustomizerProps> = ({
             </span>
           </div>
 
-          <div
-            ref={mountRef}
-            className="w-full h-[340px] sm:h-[380px] rounded-2xl overflow-hidden cursor-grab active:cursor-grabbing bg-gradient-to-b from-[#FAF9F6] to-[#EAE6DF] relative shadow-inner"
-          >
+          <div className="w-full h-[340px] sm:h-[380px] rounded-2xl overflow-hidden bg-gradient-to-b from-[#FAF9F6] to-[#EAE6DF] relative shadow-inner">
+            <div
+              ref={mountRef}
+              className={`w-full h-full cursor-grab active:cursor-grabbing ${webglFallback ? 'hidden' : ''}`}
+            />
+            {webglFallback && (
+              <div className="w-full h-full flex flex-col items-center justify-center p-6 text-center">
+                <div className="relative mb-3">
+                  <div
+                    className="w-24 h-24 rounded-full border-4 border-white shadow-lg overflow-hidden flex items-center justify-center"
+                    style={{ backgroundColor: config.skinTone }}
+                  >
+                    {config.faceDataUrl ? (
+                      <img src={config.faceDataUrl} alt="Avatar" className="w-full h-full object-cover" />
+                    ) : (
+                      <span className="text-4xl">{config.gender === 'female' ? '👩' : '👨'}</span>
+                    )}
+                  </div>
+                  <span
+                    className="block w-28 h-20 -mt-3 mx-auto rounded-t-[2.2rem] rounded-b-2xl shadow-md border-2 border-white/60"
+                    style={{ backgroundColor: config.outfitColor }}
+                  />
+                </div>
+                <span className="text-xs font-bold text-[#1A3636]">
+                  লাইভ অবতার প্রিভিউ (২ডি মোড)
+                </span>
+                <span className="text-[11px] text-[#736B65] mt-1">
+                  ব্রাউজারে ৩ডি WebGL বন্ধ আছে — খেলা ২ডি মোডে স্মুথলি চলবে।
+                </span>
+              </div>
+            )}
             {isProcessing && (
-              <div className="absolute inset-0 bg-black/40 backdrop-blur-xs flex flex-col items-center justify-center text-white z-10">
+              <div className="absolute inset-0 bg-black/70 flex flex-col items-center justify-center text-white z-10">
                 <div className="animate-spin rounded-full h-8 w-8 border-3 border-amber-300 border-t-transparent mb-2"></div>
-                <p className="text-xs font-medium">মুখের ছবি ৩ডি অবতারে বসানো হচ্ছে...</p>
+                <p className="text-xs font-medium">মুখের ছবি অবতারে বসানো হচ্ছে...</p>
               </div>
             )}
           </div>

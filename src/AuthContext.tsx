@@ -24,11 +24,35 @@ const AuthContext = createContext<AuthContextType>({
   logout: async () => {},
 });
 
+const safeGetStorage = (key: string): string | null => {
+  try {
+    return localStorage.getItem(key);
+  } catch {
+    return null;
+  }
+};
+
+const safeSetStorage = (key: string, value: string): void => {
+  try {
+    localStorage.setItem(key, value);
+  } catch {
+    // ignore storage failures in private/sandboxed iframes
+  }
+};
+
+const safeRemoveStorage = (key: string): void => {
+  try {
+    localStorage.removeItem(key);
+  } catch {
+    // ignore storage failures in private/sandboxed iframes
+  }
+};
+
 export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [user, setUser] = useState<User | null>(null);
   const [loading, setLoading] = useState(true);
   const [adminUnlocked, setAdminUnlocked] = useState<boolean>(() => {
-    return localStorage.getItem('familyroom_admin_unlocked') === 'true';
+    return safeGetStorage('familyroom_admin_unlocked') === 'true';
   });
 
   useEffect(() => {
@@ -45,14 +69,14 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         try {
           const userDoc = await getDoc(userDocRef);
           
-          if (localStorage.getItem('makeAdmin') === 'true' || adminUnlocked) {
+          if (safeGetStorage('makeAdmin') === 'true' || adminUnlocked) {
             role = 'admin';
             try {
               await setDoc(userDocRef, { email: firebaseUser.email, role: 'admin' }, { merge: true });
             } catch (err) {
               console.warn("Could not set admin role document (quota/offline):", err);
             }
-            localStorage.removeItem('makeAdmin');
+            safeRemoveStorage('makeAdmin');
           } else if (userDoc.exists()) {
             role = userDoc.data().role;
           } else {
@@ -81,7 +105,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
   const grantAdminRole = async () => {
     setAdminUnlocked(true);
-    localStorage.setItem('familyroom_admin_unlocked', 'true');
+    safeSetStorage('familyroom_admin_unlocked', 'true');
     if (user) {
       try {
         const userDocRef = doc(db, 'users', user.uid);
@@ -103,13 +127,13 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
   const signInWithGoogle = async () => {
     const provider = new GoogleAuthProvider();
-    localStorage.setItem('makeAdmin', 'true');
+    safeSetStorage('makeAdmin', 'true');
     await signInWithPopup(auth, provider);
   };
 
   const logout = async () => {
-    localStorage.removeItem('familyroom_admin_unlocked');
-    localStorage.removeItem('makeAdmin');
+    safeRemoveStorage('familyroom_admin_unlocked');
+    safeRemoveStorage('makeAdmin');
     setAdminUnlocked(false);
     if (auth.currentUser) {
       await signOut(auth);

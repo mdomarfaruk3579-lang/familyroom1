@@ -358,7 +358,7 @@ export default function IslamicHub() {
           <div className="w-full flex items-center justify-between flex-wrap gap-2 mb-4">
             <Link 
               to="/" 
-              className="inline-flex items-center gap-2 text-amber-200/90 hover:text-amber-100 bg-emerald-950/70 hover:bg-emerald-900/80 px-3.5 py-1.5 rounded-full border border-amber-400/30 text-xs sm:text-sm font-medium transition backdrop-blur-md shadow-sm"
+              className="inline-flex items-center gap-2 text-amber-200/90 hover:text-amber-100 bg-emerald-950/70 hover:bg-emerald-900/80 px-3.5 py-1.5 rounded-full border border-amber-400/30 text-xs sm:text-sm font-medium transition shadow-sm"
             >
               <ArrowLeft className="w-4 h-4 text-amber-300" />
               <span>ফ্যামিলি ট্রিতে ফিরে যান</span>
@@ -367,7 +367,7 @@ export default function IslamicHub() {
             {currentTab !== 'hub' && (
               <button
                 onClick={() => setActiveTab('hub')}
-                className="inline-flex items-center gap-1.5 text-xs bg-amber-400/20 text-amber-200 border border-amber-400/40 px-3 py-1.5 rounded-full hover:bg-amber-400/30 transition cursor-pointer backdrop-blur-md"
+                className="inline-flex items-center gap-1.5 text-xs bg-amber-400/20 text-amber-200 border border-amber-400/40 px-3 py-1.5 rounded-full hover:bg-amber-400/30 transition cursor-pointer"
               >
                 <span>মূল মেনুতে ফিরুন</span>
                 <Compass className="w-3.5 h-3.5 text-amber-300" />
@@ -444,7 +444,7 @@ export default function IslamicHub() {
                   className={`
                     relative group rounded-3xl p-6 sm:p-7 cursor-pointer transition-all duration-300
                     bg-gradient-to-br ${item.gradient} border border-amber-400/30 hover:border-amber-300/80
-                    shadow-xl hover:shadow-2xl hover:shadow-amber-400/10 backdrop-blur-md flex flex-col justify-between
+                    shadow-xl hover:shadow-2xl hover:shadow-amber-400/10 flex flex-col justify-between
                     overflow-hidden
                   `}
                 >
@@ -488,7 +488,7 @@ export default function IslamicHub() {
         {currentTab === 'cemetery' && (
           <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="space-y-8">
             {/* Header description */}
-            <div className="bg-emerald-950/70 backdrop-blur-md rounded-3xl p-6 border border-amber-400/30 shadow-xl">
+            <div className="bg-emerald-950/70 rounded-3xl p-6 border border-amber-400/30 shadow-xl">
               <div className="flex items-center justify-between flex-wrap gap-4 mb-4">
                 <div className="flex items-center gap-3">
                   <span className="text-4xl">🕊️</span>
@@ -544,7 +544,7 @@ export default function IslamicHub() {
                   {allDeceasedPersons.map((person) => (
                     <div
                       key={person.id}
-                      className="bg-emerald-950/80 backdrop-blur-md rounded-2xl p-5 border border-amber-400/30 shadow-lg relative group flex flex-col justify-between"
+                      className="bg-emerald-950/80 rounded-2xl p-5 border border-amber-400/30 shadow-lg relative group flex flex-col justify-between"
                     >
                       <div>
                         <div className="flex items-start justify-between gap-2 mb-2">
@@ -613,7 +613,7 @@ export default function IslamicHub() {
                 {defaultMaghfiratDuas.map((d, index) => (
                   <div
                     key={index}
-                    className="bg-emerald-950/75 backdrop-blur-md rounded-2xl p-5 sm:p-6 border border-amber-400/30 shadow-lg"
+                    className="bg-emerald-950/75 rounded-2xl p-5 sm:p-6 border border-amber-400/30 shadow-lg"
                   >
                     <div className="flex items-center justify-between flex-wrap gap-2 mb-3">
                       <h4 className="text-base sm:text-lg font-serif font-bold text-amber-200">
@@ -649,7 +649,7 @@ export default function IslamicHub() {
 
             {/* Modal for Admin to Add Custom Deceased */}
             {showAddDeceasedModal && (
-              <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70 backdrop-blur-xs">
+              <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/76">
                 <div className="bg-[#0b3329] border border-amber-400/50 rounded-3xl p-6 sm:p-7 max-w-lg w-full text-left text-amber-50 shadow-2xl relative">
                   <button
                     onClick={() => setShowAddDeceasedModal(false)}
@@ -750,7 +750,7 @@ export default function IslamicHub() {
         {/* ----------------------------------------------------------------- */}
         {currentTab === 'duas' && (
           <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="space-y-6">
-            <div className="bg-emerald-950/70 backdrop-blur-md rounded-3xl p-6 border border-amber-400/30 shadow-xl">
+            <div className="bg-emerald-950/70 rounded-3xl p-6 border border-amber-400/30 shadow-xl">
               <div className="flex items-center gap-3 mb-4">
                 <span className="text-4xl">🤲</span>
                 <div>
@@ -810,7 +810,7 @@ export default function IslamicHub() {
                 return (
                   <div
                     key={dua.id}
-                    className="bg-emerald-950/75 backdrop-blur-md rounded-2xl border border-amber-400/25 hover:border-amber-400/50 transition-all shadow-md overflow-hidden"
+                    className="bg-emerald-950/75 rounded-2xl border border-amber-400/25 hover:border-amber-400/50 transition-all shadow-md overflow-hidden"
                   >
                     {/* Header bar: click to expand */}
                     <button
@@ -896,7 +896,7 @@ export default function IslamicHub() {
         {/* ----------------------------------------------------------------- */}
         {currentTab === 'hadith' && (
           <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="space-y-6">
-            <div className="bg-emerald-950/70 backdrop-blur-md rounded-3xl p-6 border border-amber-400/30 shadow-xl">
+            <div className="bg-emerald-950/70 rounded-3xl p-6 border border-amber-400/30 shadow-xl">
               <div className="flex items-center gap-3 mb-4">
                 <span className="text-4xl">📖</span>
                 <div>
@@ -952,7 +952,7 @@ export default function IslamicHub() {
               {filteredHadiths.map(hadith => (
                 <div
                   key={hadith.id}
-                  className="bg-emerald-950/80 backdrop-blur-md rounded-2xl p-5 border border-amber-400/30 shadow-md flex flex-col justify-between"
+                  className="bg-emerald-950/80 rounded-2xl p-5 border border-amber-400/30 shadow-md flex flex-col justify-between"
                 >
                   <div>
                     <div className="flex items-center justify-between gap-2 mb-2">
@@ -991,7 +991,7 @@ export default function IslamicHub() {
         {currentTab === 'ramadan' && (
           <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="space-y-8">
             {/* Top Interactive 30-Day Ramadan Tracker */}
-            <div className="bg-gradient-to-br from-amber-950/70 via-emerald-950/80 to-teal-950/80 backdrop-blur-md rounded-3xl p-6 border border-amber-400/40 shadow-2xl">
+            <div className="bg-gradient-to-br from-amber-950/70 via-emerald-950/80 to-teal-950/80 rounded-3xl p-6 border border-amber-400/40 shadow-2xl">
               <div className="flex items-center justify-between flex-wrap gap-4 mb-4">
                 <div className="flex items-center gap-3">
                   <span className="text-4xl">🌙</span>
@@ -1088,7 +1088,7 @@ export default function IslamicHub() {
 
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 {ramadanDuas.map(d => (
-                  <div key={d.id} className="bg-emerald-950/80 backdrop-blur-md rounded-2xl p-5 border border-amber-400/30 shadow-lg">
+                  <div key={d.id} className="bg-emerald-950/80 rounded-2xl p-5 border border-amber-400/30 shadow-lg">
                     <div className="flex items-center justify-between gap-2 mb-2">
                       <h4 className="text-sm sm:text-base font-serif font-bold text-amber-200">{d.title}</h4>
                       <span className="text-[10px] font-mono text-stone-400 bg-black/30 px-2 py-0.5 rounded-full">{d.reference}</span>
@@ -1121,7 +1121,7 @@ export default function IslamicHub() {
 
               <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
                 {ramadanSurahs.map(surah => (
-                  <div key={surah.name} className="bg-emerald-950/80 backdrop-blur-md rounded-2xl p-5 sm:p-6 border border-amber-400/30 shadow-lg">
+                  <div key={surah.name} className="bg-emerald-950/80 rounded-2xl p-5 sm:p-6 border border-amber-400/30 shadow-lg">
                     <div className="flex items-center justify-between border-b border-amber-400/20 pb-3 mb-4">
                       <div>
                         <h4 className="text-lg font-serif font-bold text-amber-100">{surah.nameBn}</h4>
@@ -1161,7 +1161,7 @@ export default function IslamicHub() {
 
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 {ramadanHadiths.map(h => (
-                  <div key={h.id} className="bg-emerald-950/80 backdrop-blur-md rounded-2xl p-5 border border-amber-400/30 shadow-md">
+                  <div key={h.id} className="bg-emerald-950/80 rounded-2xl p-5 border border-amber-400/30 shadow-md">
                     <h4 className="text-sm font-serif font-bold text-amber-200 mb-1">{h.title}</h4>
                     <p className="text-xs text-amber-300/70 mb-2">বর্ণনায়: {h.narrator}</p>
                     <p className="text-xs sm:text-sm text-stone-200 font-light leading-relaxed mb-3">“{h.textBn}”</p>
@@ -1180,7 +1180,7 @@ export default function IslamicHub() {
         {/* ----------------------------------------------------------------- */}
         {currentTab === 'janaza' && (
           <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="space-y-8">
-            <div className="bg-emerald-950/70 backdrop-blur-md rounded-3xl p-6 border border-amber-400/30 shadow-xl">
+            <div className="bg-emerald-950/70 rounded-3xl p-6 border border-amber-400/30 shadow-xl">
               <div className="flex items-center gap-3 mb-3">
                 <span className="text-4xl">🕌</span>
                 <div>
@@ -1216,7 +1216,7 @@ export default function IslamicHub() {
             {(() => {
               const currentStepData = janazaSteps.find(s => s.stepNumber === activeJanazaStep) || janazaSteps[0];
               return (
-                <div className="bg-emerald-950/80 backdrop-blur-md rounded-3xl p-6 sm:p-8 border border-amber-400/30 shadow-2xl">
+                <div className="bg-emerald-950/80 rounded-3xl p-6 sm:p-8 border border-amber-400/30 shadow-2xl">
                   <div className="flex items-center justify-between flex-wrap gap-2 border-b border-amber-400/20 pb-4 mb-6">
                     <div>
                       <span className="text-xs font-semibold bg-amber-400/20 text-amber-300 px-3 py-1 rounded-full border border-amber-400/30">
@@ -1288,7 +1288,7 @@ export default function IslamicHub() {
             })()}
 
             {/* Child Janaza Duas (নাবালক শিশুর জন্য দোয়া) */}
-            <div className="bg-emerald-950/75 backdrop-blur-md rounded-3xl p-6 border border-amber-400/30 shadow-xl">
+            <div className="bg-emerald-950/75 rounded-3xl p-6 border border-amber-400/30 shadow-xl">
               <div className="flex items-center justify-between flex-wrap gap-2 mb-4">
                 <div>
                   <h3 className="text-lg sm:text-xl font-serif font-bold text-amber-200">
@@ -1340,7 +1340,7 @@ export default function IslamicHub() {
         {/* ----------------------------------------------------------------- */}
         {currentTab === 'burial' && (
           <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="space-y-8">
-            <div className="bg-emerald-950/70 backdrop-blur-md rounded-3xl p-6 border border-amber-400/30 shadow-xl">
+            <div className="bg-emerald-950/70 rounded-3xl p-6 border border-amber-400/30 shadow-xl">
               <div className="flex items-center gap-3 mb-3">
                 <span className="text-4xl">🌱</span>
                 <div>
@@ -1359,7 +1359,7 @@ export default function IslamicHub() {
               {burialSteps.map(step => (
                 <div
                   key={step.step}
-                  className="bg-emerald-950/80 backdrop-blur-md rounded-3xl p-6 border border-amber-400/30 shadow-xl"
+                  className="bg-emerald-950/80 rounded-3xl p-6 border border-amber-400/30 shadow-xl"
                 >
                   <div className="flex items-center justify-between flex-wrap gap-2 mb-3">
                     <span className="text-xs font-bold bg-amber-400/20 text-amber-300 border border-amber-400/30 px-3 py-0.5 rounded-full">
@@ -1416,7 +1416,7 @@ export default function IslamicHub() {
 
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 {graveHadiths.map(gh => (
-                  <div key={gh.id} className="bg-emerald-950/80 backdrop-blur-md rounded-2xl p-5 border border-amber-400/30 shadow-md flex flex-col justify-between">
+                  <div key={gh.id} className="bg-emerald-950/80 rounded-2xl p-5 border border-amber-400/30 shadow-md flex flex-col justify-between">
                     <div>
                       <h4 className="text-sm font-serif font-bold text-amber-200 mb-1">{gh.title}</h4>
                       <p className="text-xs text-amber-300/70 mb-2">বর্ণনায়: {gh.narrator}</p>
@@ -1438,7 +1438,7 @@ export default function IslamicHub() {
         {currentTab === 'names' && (
           <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="space-y-8">
             {/* Baby Name Generator Section */}
-            <div className="bg-gradient-to-br from-amber-950/70 via-emerald-950/85 to-teal-950/85 backdrop-blur-md rounded-3xl p-6 sm:p-8 border border-amber-400/40 shadow-2xl">
+            <div className="bg-gradient-to-br from-amber-950/70 via-emerald-950/85 to-teal-950/85 rounded-3xl p-6 sm:p-8 border border-amber-400/40 shadow-2xl">
               <div className="flex items-center gap-3 mb-4">
                 <span className="text-4xl">✨</span>
                 <div>
@@ -1566,7 +1566,7 @@ export default function IslamicHub() {
             </div>
 
             {/* 1000+ Islamic Names Comprehensive Library */}
-            <div className="bg-emerald-950/70 backdrop-blur-md rounded-3xl p-6 border border-amber-400/30 shadow-xl space-y-4">
+            <div className="bg-emerald-950/70 rounded-3xl p-6 border border-amber-400/30 shadow-xl space-y-4">
               <div className="flex items-center justify-between flex-wrap gap-3">
                 <div>
                   <h3 className="text-xl sm:text-2xl font-serif font-bold text-amber-100">

@@ -12,15 +12,7 @@ self.addEventListener('activate', (event) => {
       return self.registration.unregister();
     }).then(() => {
       return self.clients.claim();
-    }).then(() => {
-      return self.clients.matchAll({ type: 'window' }).then((clients) => {
-        for (const client of clients) {
-          if (client.url && 'navigate' in client) {
-            client.navigate(client.url);
-          }
-        }
-      });
-    })
+    }).catch(() => {})
   );
 });
 

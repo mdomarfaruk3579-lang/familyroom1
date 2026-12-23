@@ -102,14 +102,14 @@ export const ThreeDDice: React.FC<ThreeDDiceProps> = ({
         {/* Soft Dynamic Floor Shadow */}
         <motion.div
           animate={isRolling ? {
-            scale: [1, 0.7, 1.1, 0.6, 1],
-            opacity: [0.4, 0.2, 0.5, 0.2, 0.4],
+            scale: [1, 0.72, 1.08, 0.65, 1],
+            opacity: [0.42, 0.2, 0.48, 0.22, 0.42],
           } : {
             scale: 1,
-            opacity: 0.35,
+            opacity: 0.36,
           }}
-          transition={isRolling ? { duration: 0.6, repeat: Infinity, ease: 'easeInOut' } : { duration: 0.3 }}
-          className="absolute bottom-1 w-12 h-3.5 bg-stone-950/40 rounded-full blur-xs pointer-events-none -z-0"
+          transition={isRolling ? { duration: 0.55, repeat: Infinity, ease: 'easeInOut' } : { duration: 0.25 }}
+          className="absolute bottom-1 w-12 h-3 bg-stone-950/45 rounded-full blur-[3px] pointer-events-none -z-0"
         />
 
         {/* 3D Cube */}
@@ -118,7 +118,7 @@ export const ThreeDDice: React.FC<ThreeDDiceProps> = ({
             rotateX: [0, 180, 360, 540, 720],
             rotateY: [0, 270, 540, 810, 1080],
             rotateZ: [0, 45, 90, 135, 180],
-            y: [-2, -18, -4, -14, 0],
+            y: [-2, -16, -4, -12, 0],
           } : {
             rotateX: targetRot.x,
             rotateY: targetRot.y,
@@ -126,13 +126,13 @@ export const ThreeDDice: React.FC<ThreeDDiceProps> = ({
             y: 0,
           }}
           transition={isRolling ? {
-            duration: 0.6,
+            duration: 0.55,
             repeat: Infinity,
             ease: 'linear',
           } : {
             type: 'spring',
-            stiffness: 260,
-            damping: 18,
+            stiffness: 310,
+            damping: 22,
           }}
           style={{
             width: size,
@@ -148,7 +148,7 @@ export const ThreeDDice: React.FC<ThreeDDiceProps> = ({
               height: size,
               transform: `rotateY(0deg) translateZ(${halfSize}px)`,
             }}
-            className="absolute inset-0 bg-gradient-to-br from-[#FFFFFF] via-[#FDFBF7] to-[#EFE8DA] rounded-xl border-2 border-stone-300 shadow-[inset_0_2px_4px_rgba(255,255,255,0.9),inset_0_-2px_4px_rgba(0,0,0,0.1)] backface-hidden"
+            className="absolute inset-0 bg-gradient-to-br from-[#FFFFFF] via-[#FBF7EF] to-[#E8DEC8] rounded-xl border border-[#C9BC9E] shadow-[inset_0_2px_4px_rgba(255,255,255,0.95),inset_0_-2px_5px_rgba(68,54,32,0.16)] backface-hidden"
           >
             {renderPips(1)}
           </div>
@@ -160,7 +160,7 @@ export const ThreeDDice: React.FC<ThreeDDiceProps> = ({
               height: size,
               transform: `rotateX(180deg) translateZ(${halfSize}px)`,
             }}
-            className="absolute inset-0 bg-gradient-to-br from-[#FFFFFF] via-[#FDFBF7] to-[#EFE8DA] rounded-xl border-2 border-stone-300 shadow-[inset_0_2px_4px_rgba(255,255,255,0.9),inset_0_-2px_4px_rgba(0,0,0,0.1)] backface-hidden"
+            className="absolute inset-0 bg-gradient-to-br from-[#FFFFFF] via-[#FBF7EF] to-[#E8DEC8] rounded-xl border border-[#C9BC9E] shadow-[inset_0_2px_4px_rgba(255,255,255,0.95),inset_0_-2px_5px_rgba(68,54,32,0.16)] backface-hidden"
           >
             {renderPips(6)}
           </div>
@@ -172,7 +172,7 @@ export const ThreeDDice: React.FC<ThreeDDiceProps> = ({
               height: size,
               transform: `rotateY(90deg) translateZ(${halfSize}px)`,
             }}
-            className="absolute inset-0 bg-gradient-to-br from-[#FFFFFF] via-[#FDFBF7] to-[#EFE8DA] rounded-xl border-2 border-stone-300 shadow-[inset_0_2px_4px_rgba(255,255,255,0.9),inset_0_-2px_4px_rgba(0,0,0,0.1)] backface-hidden"
+            className="absolute inset-0 bg-gradient-to-br from-[#FFFFFF] via-[#FBF7EF] to-[#E8DEC8] rounded-xl border border-[#C9BC9E] shadow-[inset_0_2px_4px_rgba(255,255,255,0.95),inset_0_-2px_5px_rgba(68,54,32,0.16)] backface-hidden"
           >
             {renderPips(3)}
           </div>
@@ -184,7 +184,7 @@ export const ThreeDDice: React.FC<ThreeDDiceProps> = ({
               height: size,
               transform: `rotateY(-90deg) translateZ(${halfSize}px)`,
             }}
-            className="absolute inset-0 bg-gradient-to-br from-[#FFFFFF] via-[#FDFBF7] to-[#EFE8DA] rounded-xl border-2 border-stone-300 shadow-[inset_0_2px_4px_rgba(255,255,255,0.9),inset_0_-2px_4px_rgba(0,0,0,0.1)] backface-hidden"
+            className="absolute inset-0 bg-gradient-to-br from-[#FFFFFF] via-[#FBF7EF] to-[#E8DEC8] rounded-xl border border-[#C9BC9E] shadow-[inset_0_2px_4px_rgba(255,255,255,0.95),inset_0_-2px_5px_rgba(68,54,32,0.16)] backface-hidden"
           >
             {renderPips(4)}
           </div>
@@ -196,7 +196,7 @@ export const ThreeDDice: React.FC<ThreeDDiceProps> = ({
               height: size,
               transform: `rotateX(90deg) translateZ(${halfSize}px)`,
             }}
-            className="absolute inset-0 bg-gradient-to-br from-[#FFFFFF] via-[#FDFBF7] to-[#EFE8DA] rounded-xl border-2 border-stone-300 shadow-[inset_0_2px_4px_rgba(255,255,255,0.9),inset_0_-2px_4px_rgba(0,0,0,0.1)] backface-hidden"
+            className="absolute inset-0 bg-gradient-to-br from-[#FFFFFF] via-[#FBF7EF] to-[#E8DEC8] rounded-xl border border-[#C9BC9E] shadow-[inset_0_2px_4px_rgba(255,255,255,0.95),inset_0_-2px_5px_rgba(68,54,32,0.16)] backface-hidden"
           >
             {renderPips(5)}
           </div>
@@ -208,7 +208,7 @@ export const ThreeDDice: React.FC<ThreeDDiceProps> = ({
               height: size,
               transform: `rotateX(-90deg) translateZ(${halfSize}px)`,
             }}
-            className="absolute inset-0 bg-gradient-to-br from-[#FFFFFF] via-[#FDFBF7] to-[#EFE8DA] rounded-xl border-2 border-stone-300 shadow-[inset_0_2px_4px_rgba(255,255,255,0.9),inset_0_-2px_4px_rgba(0,0,0,0.1)] backface-hidden"
+            className="absolute inset-0 bg-gradient-to-br from-[#FFFFFF] via-[#FBF7EF] to-[#E8DEC8] rounded-xl border border-[#C9BC9E] shadow-[inset_0_2px_4px_rgba(255,255,255,0.95),inset_0_-2px_5px_rgba(68,54,32,0.16)] backface-hidden"
           >
             {renderPips(2)}
           </div>
@@ -217,8 +217,8 @@ export const ThreeDDice: React.FC<ThreeDDiceProps> = ({
 
       {/* Tactile Roll Button */}
       <motion.button
-        whileHover={!disabled && !isRolling ? { scale: 1.05 } : {}}
-        whileTap={!disabled && !isRolling ? { scale: 0.95 } : {}}
+        whileHover={!disabled && !isRolling ? { scale: 1.04 } : {}}
+        whileTap={!disabled && !isRolling ? { scale: 0.96 } : {}}
         disabled={disabled || isRolling}
         onClick={onRoll}
         className={`mt-1.5 px-3 py-1 rounded-full text-[11px] font-bold transition-all shadow-xs cursor-pointer flex items-center gap-1.5 ${
@@ -226,10 +226,10 @@ export const ThreeDDice: React.FC<ThreeDDiceProps> = ({
             ? 'bg-stone-200 text-stone-400 cursor-not-allowed'
             : isRolling
             ? 'bg-amber-400 text-stone-950 animate-pulse'
-            : 'bg-gradient-to-r from-amber-400 to-amber-300 hover:from-amber-500 hover:to-amber-400 text-stone-950 ring-1 ring-amber-500/50'
+            : 'bg-[#0F223A] hover:bg-[#0E5D68] text-amber-200 ring-1 ring-amber-400/40'
         }`}
       >
-        <span>{isRolling ? 'ঘুরছে...' : 'চাল দিন (Roll)'}</span>
+        <span>{isRolling ? 'ঘুরছে...' : 'ছক্কা দিন'}</span>
       </motion.button>
     </div>
   );

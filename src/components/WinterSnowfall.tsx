@@ -27,19 +27,19 @@ export default function WinterSnowfall() {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const [isEnabled, setIsEnabled] = useState<boolean>(() => {
     try {
-      const saved = localStorage.getItem('family_winter_snow_enabled');
-      return saved !== null ? saved === 'true' : true; // Default ON for seasonal cheer
+      const saved = localStorage.getItem('family_winter_snow_enabled_v2');
+      return saved === 'true';
     } catch {
-      return true;
+      return false;
     }
   });
 
   const [intensity, setIntensity] = useState<SnowIntensity>(() => {
     try {
       const saved = localStorage.getItem('family_winter_snow_intensity');
-      return (saved as SnowIntensity) || 'medium';
+      return (saved as SnowIntensity) || 'light';
     } catch {
-      return 'medium';
+      return 'light';
     }
   });
 
@@ -51,16 +51,16 @@ export default function WinterSnowfall() {
 
   const getFlakeCount = useCallback(() => {
     const isMobile = typeof window !== 'undefined' && window.innerWidth < 768;
-    if (intensity === 'light') return isMobile ? 25 : 45;
-    if (intensity === 'dense') return isMobile ? 65 : 120;
-    return isMobile ? 40 : 80; // medium
+    if (intensity === 'light') return isMobile ? 16 : 26;
+    if (intensity === 'dense') return isMobile ? 36 : 62;
+    return isMobile ? 24 : 42; // medium
   }, [intensity]);
 
   const toggleSnow = () => {
     const next = !isEnabled;
     setIsEnabled(next);
     try {
-      localStorage.setItem('family_winter_snow_enabled', String(next));
+      localStorage.setItem('family_winter_snow_enabled_v2', String(next));
     } catch {}
   };
 
@@ -114,11 +114,9 @@ export default function WinterSnowfall() {
     ctx.translate(x, y);
     ctx.rotate(angle);
     ctx.fillStyle = `rgba(255, 255, 255, ${alpha})`;
-    ctx.shadowColor = 'rgba(210, 235, 255, 0.8)';
-    ctx.shadowBlur = radius * 2.5;
 
     ctx.beginPath();
-    // 4-point diamond star
+    // 4-point diamond star (no shadowBlur for smooth 60fps)
     ctx.moveTo(0, -radius * 1.5);
     ctx.quadraticCurveTo(0, 0, radius * 1.5, 0);
     ctx.quadraticCurveTo(0, 0, 0, radius * 1.5);
@@ -234,10 +232,26 @@ export default function WinterSnowfall() {
     let lastTime = performance.now();
     let windAngle = 0;
 
-    const render = (currentTime: number) => {
-      // Pause loop if tab is in background to save 100% battery
+    let isRunning = !document.hidden;
+
+    const handleVisibility = () => {
       if (document.hidden) {
+        isRunning = false;
+        if (animationFrameId.current) {
+          cancelAnimationFrame(animationFrameId.current);
+          animationFrameId.current = null;
+        }
+      } else if (!isRunning) {
+        isRunning = true;
+        lastTime = performance.now();
         animationFrameId.current = requestAnimationFrame(render);
+      }
+    };
+    document.addEventListener('visibilitychange', handleVisibility);
+
+    const render = (currentTime: number) => {
+      if (!isRunning || document.hidden) {
+        isRunning = false;
         return;
       }
 
@@ -305,38 +319,24 @@ export default function WinterSnowfall() {
         } else if (flake.type === 'sparkle') {
           drawSparkle(ctx, flake.x, flake.y, flake.radius * 1.5, flake.rotation, currentAlpha);
         } else {
-          // Soft radial glow snowflake
-          ctx.save();
+          // Crisp lightweight soft snowflake (zero shadowBlur overhead)
           ctx.beginPath();
           ctx.arc(flake.x, flake.y, flake.radius, 0, Math.PI * 2);
-
-          if (flake.layer === 2) {
-            // Foreground bokeh flake with soft feathered gradient
-            const grad = ctx.createRadialGradient(
-              flake.x, flake.y, 0,
-              flake.x, flake.y, flake.radius
-            );
-            grad.addColorStop(0, `rgba(255, 255, 255, ${currentAlpha})`);
-            grad.addColorStop(0.6, `rgba(240, 248, 255, ${currentAlpha * 0.7})`);
-            grad.addColorStop(1, 'rgba(255, 255, 255, 0)');
-            ctx.fillStyle = grad;
-          } else {
-            ctx.fillStyle = `rgba(255, 255, 255, ${currentAlpha})`;
-            ctx.shadowColor = 'rgba(220, 240, 255, 0.6)';
-            ctx.shadowBlur = flake.radius * 1.5;
-          }
-
+          ctx.fillStyle = `rgba(255, 255, 255, ${currentAlpha})`;
           ctx.fill();
-          ctx.restore();
         }
       }
 
       animationFrameId.current = requestAnimationFrame(render);
     };
 
-    animationFrameId.current = requestAnimationFrame(render);
+    if (isRunning) {
+      animationFrameId.current = requestAnimationFrame(render);
+    }
 
     return () => {
+      isRunning = false;
+      document.removeEventListener('visibilitychange', handleVisibility);
       window.removeEventListener('resize', handleResize);
       window.removeEventListener('pointermove', handlePointerMove);
       window.removeEventListener('pointerleave', handlePointerLeave);
@@ -346,22 +346,12 @@ export default function WinterSnowfall() {
 
   return (
     <>
-      {/* Full-App High-Performance Canvas Snowfall Layer (Completely Click-Through) */}
-      <canvas
-        ref={canvasRef}
-        aria-hidden="true"
-        className="fixed inset-0 pointer-events-none z-30 select-none overflow-hidden"
-        style={{
-          display: isEnabled ? 'block' : 'none',
-          willChange: 'transform',
-        }}
-      />
-
-      {/* Decorative Subtle Frosted Winter Crystal Rim at top of the app */}
+      {/* Optional lightweight canvas snowfall (click-through, defaults off for speed) */}
       {isEnabled && (
-        <div
+        <canvas
+          ref={canvasRef}
           aria-hidden="true"
-          className="fixed top-0 left-0 right-0 h-1.5 pointer-events-none z-40 bg-gradient-to-b from-white/35 via-white/10 to-transparent blur-[0.5px]"
+          className="fixed inset-0 pointer-events-none z-30 select-none overflow-hidden"
         />
       )}
 
@@ -374,17 +364,17 @@ export default function WinterSnowfall() {
               animate={{ opacity: 1, scale: 1, y: 0 }}
               exit={{ opacity: 0, scale: 0.9, y: 10 }}
               transition={{ duration: 0.18 }}
-              className="mb-2 p-3.5 bg-white/95 backdrop-blur-md rounded-2xl border border-stone-200/80 shadow-xl text-stone-800 w-64 max-w-[calc(100vw-32px)]"
+              className="mb-2 p-3.5 glass-panel rounded-2xl text-stone-800 w-64 max-w-[calc(100vw-32px)]"
             >
               {/* Header */}
-              <div className="flex items-center justify-between pb-2 border-b border-stone-100">
-                <div className="flex items-center gap-1.5 font-bold text-xs text-[#1A3636]">
-                  <Snowflake className="w-4 h-4 text-sky-500 animate-spin" style={{ animationDuration: '9s' }} />
+              <div className="flex items-center justify-between pb-2 border-b border-stone-200/60">
+                <div className="flex items-center gap-1.5 font-bold text-xs text-[#0F223A]">
+                  <Snowflake className="w-4 h-4 text-[#0E7C86] animate-spin" style={{ animationDuration: '9s' }} />
                   <span>শীতের তুষারপাত নিয়ন্ত্রণ</span>
                 </div>
                 <button
                   onClick={() => setShowSettings(false)}
-                  className="p-1 text-stone-400 hover:text-stone-700 rounded-lg hover:bg-stone-100 transition cursor-pointer"
+                  className="p-1 text-stone-500 hover:text-stone-800 rounded-lg hover:bg-white/60 transition cursor-pointer"
                   title="বন্ধ করুন"
                   aria-label="বন্ধ করুন"
                 >
@@ -399,13 +389,13 @@ export default function WinterSnowfall() {
                   onClick={toggleSnow}
                   className={`px-2.5 py-1 rounded-full text-[11px] font-bold transition flex items-center gap-1 cursor-pointer ${
                     isEnabled
-                      ? 'bg-sky-500 text-white shadow-xs'
-                      : 'bg-stone-200 text-stone-600'
+                      ? 'bg-gradient-to-r from-[#0F2442] to-[#0E5D68] text-[#F3DEC0] shadow-xs'
+                      : 'bg-white/60 text-stone-600 border border-stone-300/60'
                   }`}
                 >
                   {isEnabled ? (
                     <>
-                      <Check className="w-3 h-3" /> চালু
+                      <Check className="w-3 h-3 text-amber-300" /> চালু
                     </>
                   ) : (
                     'বন্ধ'
@@ -415,9 +405,9 @@ export default function WinterSnowfall() {
 
               {/* Intensity Presets */}
               {isEnabled && (
-                <div className="mt-3 pt-2.5 border-t border-stone-100">
+                <div className="mt-3 pt-2.5 border-t border-stone-200/60">
                   <div className="flex items-center gap-1 text-[11px] font-semibold text-stone-600 mb-1.5">
-                    <Sliders className="w-3 h-3 text-stone-400" />
+                    <Sliders className="w-3 h-3 text-stone-500" />
                     <span>ঘনত্ব ও গতি:</span>
                   </div>
                   <div className="grid grid-cols-3 gap-1">
@@ -433,8 +423,8 @@ export default function WinterSnowfall() {
                         onClick={() => handleIntensityChange(item.id)}
                         className={`py-1 rounded-lg text-[10px] font-bold transition cursor-pointer ${
                           intensity === item.id
-                            ? 'bg-[#1A3636] text-white shadow-xs'
-                            : 'bg-stone-100 hover:bg-stone-200 text-stone-600'
+                            ? 'bg-gradient-to-r from-[#0F2442] to-[#0E5D68] text-[#F3DEC0] shadow-xs'
+                            : 'bg-white/55 hover:bg-white/85 text-stone-700 border border-white/70'
                         }`}
                       >
                         {item.label}
@@ -444,7 +434,7 @@ export default function WinterSnowfall() {
                 </div>
               )}
 
-              <p className="mt-2.5 text-[9px] text-stone-400 text-center leading-tight">
+              <p className="mt-2.5 text-[9px] text-stone-500 text-center leading-tight">
                 ❄️ শীতকালীন মনোরম আবহ পুরো অ্যাপে কার্যকর
               </p>
             </motion.div>
@@ -453,26 +443,23 @@ export default function WinterSnowfall() {
 
         {/* Floating Toggle Button */}
         <motion.button
-          whileHover={{ scale: 1.05 }}
-          whileTap={{ scale: 0.95 }}
+          whileHover={{ scale: 1.04, y: -1 }}
+          whileTap={{ scale: 0.96 }}
           onClick={() => setShowSettings(!showSettings)}
-          className={`flex items-center gap-1.5 px-3 py-2 rounded-full shadow-lg border backdrop-blur-md transition-all cursor-pointer ${
+          className={`flex items-center gap-1.5 px-3.5 py-2 rounded-full transition-all cursor-pointer glass-shimmer ${
             isEnabled
-              ? 'bg-white/90 text-[#1A3636] border-sky-300/80 hover:bg-white hover:border-sky-400'
-              : 'bg-stone-800/80 text-white border-stone-700/80 hover:bg-stone-800'
+              ? 'glass-chip text-[#0F223A] hover:border-[#0E7C86]/65'
+              : 'glass-dark-btn text-white border border-white/25 shadow-lg'
           }`}
           title="শীতকালীন তুষারপাত আবহ নিয়ন্ত্রণ"
         >
           <Snowflake
-            className={`w-4 h-4 ${isEnabled ? 'text-sky-500 animate-spin' : 'text-stone-400'}`}
-            style={{ animationDuration: '8s' }}
+            className={`w-4 h-4 ${isEnabled ? 'text-[#0E7C86] animate-spin' : 'text-[#CDE2EC]'}`}
+            style={{ animationDuration: '9s' }}
           />
-          <span className="text-xs font-bold hidden sm:inline">
+          <span className="text-xs font-bold hidden sm:inline whitespace-nowrap">
             {isEnabled ? 'শীতকালীন তুষারপাত' : 'তুষারপাত বন্ধ'}
           </span>
-          {isEnabled && (
-            <span className="w-2 h-2 rounded-full bg-sky-400 animate-ping hidden sm:inline" />
-          )}
         </motion.button>
       </div>
     </>

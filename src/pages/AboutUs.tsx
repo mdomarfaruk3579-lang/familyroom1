@@ -4,87 +4,128 @@ import { db } from '../firebase';
 import { DeveloperProfile } from '../types';
 import { useAuth } from '../AuthContext';
 import { motion, AnimatePresence } from 'framer-motion';
-import { 
-  Edit2, Trash2, Image as ImageIcon, Save, X, Phone, Mail, 
-  Globe, Briefcase, Code2, RotateCcw, CheckCircle2, Sparkles,
-  Terminal, ShieldCheck, HeartHandshake, ExternalLink
+import {
+  Pencil, Trash2, Image as ImageIcon, Save, X, Phone, Mail,
+  Globe, RotateCcw, CheckCircle2, MapPin, ArrowUpRight, Copy, Check,
+  Link2
 } from 'lucide-react';
 
 const DEFAULT_DEV_PROFILE: DeveloperProfile = {
   name: 'মো: ওমর ফারুক (Md. Omar Faruk)',
   title: 'ফুল-স্ট্যাক সফটওয়্যার ইঞ্জিনিয়ার ও প্রযুক্তি উদ্যোক্তা',
-  bio: 'পারিবারিক ঐতিহ্য, দীর্ঘ বংশলতিকা এবং প্রজন্ম থেকে প্রজন্মে ছড়িয়ে থাকা অমূল্য স্মৃতিসমূহকে আধুনিক ক্লাউড প্রযুক্তির সাথে সমন্বয় করে এই পারিবারিক প্ল্যাটফর্মটি প্রস্তুত করা হয়েছে। দ্রুতগতির ব্রাউজিং, সর্বোচ্চ ডেটা সুরক্ষা এবং নান্দনিক ব্যবহারকারী অভিজ্ঞতার নিশ্চয়তা দেওয়াই আমাদের অন্যতম ব্রত। যেকোনো পরামর্শ বা কারিগরি সহায়তার জন্য নির্দ্বিধায় যোগাযোগ করুন।',
+  bio: 'পারিবারিক ঐতিহ্য, দীর্ঘ বংশলতিকা এবং প্রজন্ম থেকে প্রজন্মে ছড়িয়ে থাকা অমূল্য স্মৃতিসমূহকে আধুনিক ক্লাউড প্রযুক্তির সাথে সমন্বয় করে এই ডিজিটাল ফ্যামিলি রুমটি তৈরি করা হয়েছে। দ্রুতগতির ব্রাউজিং, সর্বোচ্চ ডেটা সুরক্ষা এবং নান্দনিক অভিজ্ঞতাই আমাদের মূল লক্ষ্য।',
   photoUrl: '',
   phone: '+880 1700-000000',
   email: 'mdomarfaruk3579@gmail.com',
   socialLinks: {
+    location: 'বাংলাদেশ',
+    tagline: 'ফ্যামিলি রুম · নির্মাতা ও পরিকল্পক',
+    quote: 'প্রযুক্তির হাত ধরে বেঁচে থাকুক আমাদের পারিবারিক বন্ধন ও স্মৃতি।',
     facebook: 'https://facebook.com',
     whatsapp: '+8801700000000',
     github: 'https://github.com',
     linkedin: 'https://linkedin.com',
-    website: 'https://familyroom.app'
-  }
+    website: 'https://familyroom.app',
+    instagram: '',
+    youtube: '',
+    highlight1Title: 'আধুনিক ওয়েব আর্কিটেকচার',
+    highlight1Desc: 'রিয়েল-টাইম ক্লাউড সিঙ্ক, দ্রুত লোডিং এবং মোবাইল-বান্ধব মসৃণ অভিজ্ঞতা।',
+    highlight2Title: 'নিরাপদ ডেটা সংরক্ষণ',
+    highlight2Desc: 'সুরক্ষিত অ্যাডমিন কন্ট্রোল ও নিরাপদ রেকর্ড ব্যবস্থাপনা।',
+    highlight3Title: 'পারিবারিক ঐতিহ্যের সেতুবন্ধন',
+    highlight3Desc: 'প্রজন্ম থেকে প্রজন্মে ভালোবাসা, ছবি ও ইতিহাসের যত্নশীল সংরক্ষণ।',
+  },
 };
+
+function mergeProfile(raw?: Partial<DeveloperProfile> | null): DeveloperProfile {
+  return {
+    ...DEFAULT_DEV_PROFILE,
+    ...(raw || {}),
+    socialLinks: {
+      ...DEFAULT_DEV_PROFILE.socialLinks,
+      ...(raw?.socialLinks || {}),
+    },
+  };
+}
+
+function getInitials(fullName: string): string {
+  const paren = fullName.match(/\(([^)]+)\)/);
+  const target = (paren?.[1] || fullName).replace(/md\.?/gi, '').trim();
+  const words = target.split(/\s+/).filter(Boolean);
+  if (words.length >= 2) return `${words[0][0]}${words[words.length - 1][0]}`.toUpperCase();
+  return (words[0] || 'OF').slice(0, 2).toUpperCase();
+}
 
 export default function AboutUs() {
   const { isAdmin } = useAuth();
   const [developerProfile, setDeveloperProfile] = useState<DeveloperProfile>(() => {
     try {
       const cached = localStorage.getItem('developer_profile_cache');
-      if (cached) {
-        return { ...DEFAULT_DEV_PROFILE, ...JSON.parse(cached) };
-      }
-    } catch {}
+      if (cached) return mergeProfile(JSON.parse(cached));
+    } catch {
+      // ignore storage errors
+    }
     return DEFAULT_DEV_PROFILE;
   });
 
-  const [loading, setLoading] = useState(false);
-  const [editingDevProfile, setEditingDevProfile] = useState<DeveloperProfile | null>(null);
+  const [editingProfile, setEditingProfile] = useState<DeveloperProfile | null>(null);
+  const [editTab, setEditTab] = useState<'basic' | 'contact' | 'highlights'>('basic');
   const [uploading, setUploading] = useState(false);
   const [saving, setSaving] = useState(false);
-  const [message, setMessage] = useState<{ text: string, type: 'success' | 'error' } | null>(null);
-  const [deleteDevConfirm, setDeleteDevConfirm] = useState(false);
+  const [message, setMessage] = useState<{ text: string; type: 'success' | 'error' } | null>(null);
+  const [deleteConfirm, setDeleteConfirm] = useState(false);
+  const [copiedField, setCopiedField] = useState<'phone' | 'email' | null>(null);
 
   useEffect(() => {
-    if (message) {
-      const timer = setTimeout(() => setMessage(null), 3500);
-      return () => clearTimeout(timer);
-    }
+    if (!message) return;
+    const timer = window.setTimeout(() => setMessage(null), 3200);
+    return () => window.clearTimeout(timer);
   }, [message]);
 
-  // Subscribe to Developer Profile from Firestore
   useEffect(() => {
     const unsub = onSnapshot(
       doc(db, 'developer_profile', 'main'),
       (snap) => {
         if (snap.exists()) {
-          const data = snap.data() as DeveloperProfile;
-          const merged: DeveloperProfile = {
-            ...DEFAULT_DEV_PROFILE,
-            ...data,
-            socialLinks: {
-              ...DEFAULT_DEV_PROFILE.socialLinks,
-              ...(data.socialLinks || {})
-            }
-          };
+          const merged = mergeProfile(snap.data() as DeveloperProfile);
           setDeveloperProfile(merged);
           try {
             localStorage.setItem('developer_profile_cache', JSON.stringify(merged));
-          } catch {}
+          } catch {
+            // ignore storage errors
+          }
         } else {
           setDeveloperProfile(DEFAULT_DEV_PROFILE);
         }
       },
       (err) => {
-        console.warn("Could not load developer profile from Firestore, using cached/default:", err);
+        console.warn('Could not load developer profile from Firestore, using cached/default:', err);
       }
     );
     return () => unsub();
   }, []);
 
-  // Image upload handler with compression
-  const compressImage = (file: File): Promise<string> => {
-    return new Promise((resolve, reject) => {
+  const openEditor = (tab: 'basic' | 'contact' | 'highlights' = 'basic') => {
+    setEditingProfile(mergeProfile(developerProfile));
+    setEditTab(tab);
+  };
+
+  const handleCopy = async (value: string, field: 'phone' | 'email') => {
+    try {
+      await navigator.clipboard.writeText(value);
+      setCopiedField(field);
+      setMessage({
+        text: field === 'phone' ? 'ফোন নম্বর কপি হয়েছে' : 'ইমেইল কপি হয়েছে',
+        type: 'success',
+      });
+      window.setTimeout(() => setCopiedField(null), 1800);
+    } catch {
+      setMessage({ text: 'কপি করা সম্ভব হয়নি', type: 'error' });
+    }
+  };
+
+  const compressImage = (file: File): Promise<string> =>
+    new Promise((resolve, reject) => {
       const reader = new FileReader();
       reader.readAsDataURL(file);
       reader.onload = (event) => {
@@ -92,10 +133,8 @@ export default function AboutUs() {
         img.src = event.target?.result as string;
         img.onload = () => {
           const canvas = document.createElement('canvas');
-          let width = img.width;
-          let height = img.height;
-          const maxDim = 800;
-
+          let { width, height } = img;
+          const maxDim = 900;
           if (width > height && width > maxDim) {
             height = Math.round((height * maxDim) / width);
             width = maxDim;
@@ -103,559 +142,771 @@ export default function AboutUs() {
             width = Math.round((width * maxDim) / height);
             height = maxDim;
           }
-
           canvas.width = width;
           canvas.height = height;
           const ctx = canvas.getContext('2d');
           ctx?.drawImage(img, 0, 0, width, height);
-          resolve(canvas.toDataURL('image/jpeg', 0.82));
+          resolve(canvas.toDataURL('image/jpeg', 0.84));
         };
         img.onerror = reject;
       };
       reader.onerror = reject;
     });
-  };
 
-  const handleDevImageUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handleImageUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
-
     if (file.size > 5 * 1024 * 1024) {
       setMessage({ text: 'ছবি ৫ মেগাবাইটের কম হতে হবে', type: 'error' });
       return;
     }
-
     setUploading(true);
     try {
       const compressed = await compressImage(file);
-      setEditingDevProfile(prev => prev ? ({ ...prev, photoUrl: compressed }) : null);
-      setMessage({ text: 'ছবি আপলোড সম্পন্ন!', type: 'success' });
-    } catch (err) {
-      console.error(err);
+      setEditingProfile((prev) => (prev ? { ...prev, photoUrl: compressed } : null));
+      setMessage({ text: 'ছবি প্রস্তুত হয়েছে — সংরক্ষণ করুন', type: 'success' });
+    } catch {
       setMessage({ text: 'ছবি আপলোডে সমস্যা হয়েছে', type: 'error' });
     } finally {
       setUploading(false);
     }
   };
 
-  // Developer Profile Save & Delete Handlers
-  const handleSaveDevProfile = async () => {
-    if (!editingDevProfile?.name?.trim()) {
-      setMessage({ text: 'ডেভেলপারের নাম আবশ্যক', type: 'error' });
+  const handleSave = async () => {
+    if (!editingProfile?.name?.trim()) {
+      setMessage({ text: 'নাম দেওয়া আবশ্যক', type: 'error' });
       return;
     }
-
     setSaving(true);
     try {
+      const s = editingProfile.socialLinks || {};
       const dataToSave: DeveloperProfile = {
-        name: editingDevProfile.name.trim(),
-        title: (editingDevProfile.title || '').trim(),
-        bio: (editingDevProfile.bio || '').trim(),
-        photoUrl: editingDevProfile.photoUrl || '',
-        phone: (editingDevProfile.phone || '').trim(),
-        email: (editingDevProfile.email || '').trim(),
+        name: editingProfile.name.trim(),
+        title: (editingProfile.title || '').trim(),
+        bio: (editingProfile.bio || '').trim(),
+        photoUrl: (editingProfile.photoUrl || '').trim(),
+        phone: (editingProfile.phone || '').trim(),
+        email: (editingProfile.email || '').trim(),
         socialLinks: {
-          facebook: (editingDevProfile.socialLinks?.facebook || '').trim(),
-          whatsapp: (editingDevProfile.socialLinks?.whatsapp || '').trim(),
-          github: (editingDevProfile.socialLinks?.github || '').trim(),
-          linkedin: (editingDevProfile.socialLinks?.linkedin || '').trim(),
-          website: (editingDevProfile.socialLinks?.website || '').trim(),
+          location: (s.location || '').trim(),
+          tagline: (s.tagline || '').trim(),
+          quote: (s.quote || '').trim(),
+          facebook: (s.facebook || '').trim(),
+          whatsapp: (s.whatsapp || '').trim(),
+          github: (s.github || '').trim(),
+          linkedin: (s.linkedin || '').trim(),
+          website: (s.website || '').trim(),
+          instagram: (s.instagram || '').trim(),
+          youtube: (s.youtube || '').trim(),
+          highlight1Title: (s.highlight1Title || '').trim(),
+          highlight1Desc: (s.highlight1Desc || '').trim(),
+          highlight2Title: (s.highlight2Title || '').trim(),
+          highlight2Desc: (s.highlight2Desc || '').trim(),
+          highlight3Title: (s.highlight3Title || '').trim(),
+          highlight3Desc: (s.highlight3Desc || '').trim(),
         },
         updatedAt: Date.now(),
       };
 
-      await setDoc(doc(db, 'developer_profile', 'main'), dataToSave, { merge: true });
+      await setDoc(doc(db, 'developer_profile', 'main'), dataToSave, { merge: false });
       setDeveloperProfile(dataToSave);
       try {
         localStorage.setItem('developer_profile_cache', JSON.stringify(dataToSave));
-      } catch {}
-      setEditingDevProfile(null);
-      setMessage({ text: 'ডেভেলপার প্রোফাইল সফলভাবে সংরক্ষিত হয়েছে!', type: 'success' });
+      } catch {
+        // ignore storage errors
+      }
+      setEditingProfile(null);
+      setMessage({ text: 'প্রোফাইল সফলভাবে সংরক্ষিত হয়েছে', type: 'success' });
     } catch (error: any) {
-      console.error("Error saving developer profile:", error);
-      setMessage({ text: `সংরক্ষণে ত্রুটি: ${error.message}`, type: 'error' });
+      setMessage({ text: `সংরক্ষণে ত্রুটি: ${error?.message || 'অজানা সমস্যা'}`, type: 'error' });
     } finally {
       setSaving(false);
     }
   };
 
-  const handleDeleteDevProfile = async () => {
+  const handleReset = async () => {
     setSaving(true);
     try {
       await deleteDoc(doc(db, 'developer_profile', 'main'));
       setDeveloperProfile(DEFAULT_DEV_PROFILE);
       try {
         localStorage.removeItem('developer_profile_cache');
-      } catch {}
-      setEditingDevProfile(null);
-      setDeleteDevConfirm(false);
-      setMessage({ text: 'ডেভেলপার প্রোফাইল ডিফল্ট তথ্যে রিসেট করা হয়েছে', type: 'success' });
+      } catch {
+        // ignore storage errors
+      }
+      setEditingProfile(null);
+      setDeleteConfirm(false);
+      setMessage({ text: 'প্রোফাইল ডিফল্ট তথ্যে রিসেট হয়েছে', type: 'success' });
     } catch (error: any) {
-      console.error("Error resetting developer profile:", error);
-      setMessage({ text: `রিসেটে সমস্যা: ${error.message}`, type: 'error' });
+      setMessage({ text: `রিসেটে সমস্যা: ${error?.message || 'অজানা সমস্যা'}`, type: 'error' });
     } finally {
       setSaving(false);
     }
   };
 
+  const normalizeUrl = (url: string) => (url.startsWith('http') ? url : `https://${url}`);
+  const updateSocial = (key: keyof NonNullable<DeveloperProfile['socialLinks']>, value: string) => {
+    setEditingProfile((prev) =>
+      prev ? { ...prev, socialLinks: { ...(prev.socialLinks || {}), [key]: value } } : null
+    );
+  };
+
+  const nameMatch = developerProfile.name.match(/^([^(]+?)(?:\s*\(([^)]+)\))?$/);
+  const primaryName = nameMatch?.[1]?.trim() || developerProfile.name;
+  const secondaryName = nameMatch?.[2]?.trim() || '';
+  const links = developerProfile.socialLinks || {};
+
+  const socialEntries = [
+    links.facebook ? { key: 'facebook', label: 'Facebook', href: normalizeUrl(links.facebook) } : null,
+    links.whatsapp
+      ? {
+          key: 'whatsapp',
+          label: 'WhatsApp',
+          href: links.whatsapp.startsWith('http')
+            ? links.whatsapp
+            : `https://wa.me/${links.whatsapp.replace(/[^0-9]/g, '')}`,
+        }
+      : null,
+    links.instagram ? { key: 'instagram', label: 'Instagram', href: normalizeUrl(links.instagram) } : null,
+    links.github ? { key: 'github', label: 'GitHub', href: normalizeUrl(links.github) } : null,
+    links.linkedin ? { key: 'linkedin', label: 'LinkedIn', href: normalizeUrl(links.linkedin) } : null,
+    links.youtube ? { key: 'youtube', label: 'YouTube', href: normalizeUrl(links.youtube) } : null,
+    links.website ? { key: 'website', label: 'Website', href: normalizeUrl(links.website) } : null,
+  ].filter(Boolean) as { key: string; label: string; href: string }[];
+
+  const highlights = [
+    links.highlight1Title || links.highlight1Desc
+      ? { num: '০১', title: links.highlight1Title, desc: links.highlight1Desc }
+      : null,
+    links.highlight2Title || links.highlight2Desc
+      ? { num: '০২', title: links.highlight2Title, desc: links.highlight2Desc }
+      : null,
+    links.highlight3Title || links.highlight3Desc
+      ? { num: '০৩', title: links.highlight3Title, desc: links.highlight3Desc }
+      : null,
+  ].filter(Boolean) as { num: string; title?: string; desc?: string }[];
+
   return (
-    <motion.div 
-      initial={{ opacity: 0, y: 15 }}
+    <motion.div
+      initial={{ opacity: 0, y: 14 }}
       animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: 0.4 }}
-      className="max-w-4xl mx-auto py-6 sm:py-12 px-4 sm:px-6"
+      transition={{ duration: 0.45, ease: [0.22, 1, 0.36, 1] }}
+      className="max-w-5xl mx-auto py-8 sm:py-14 px-3 sm:px-6 pb-20"
     >
-      {/* Toast Notification */}
+      {/* Toast Feedback */}
       <AnimatePresence>
         {message && (
-          <motion.div 
-            initial={{ opacity: 0, y: -20 }}
+          <motion.div
+            initial={{ opacity: 0, y: -14 }}
             animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: -20 }}
-            className={`fixed top-20 right-4 z-50 px-5 py-3 rounded-2xl shadow-xl font-medium text-sm flex items-center gap-2 border ${
-              message.type === 'success' 
-                ? 'bg-emerald-900/90 text-white border-emerald-500/30 backdrop-blur-md' 
-                : 'bg-red-900/90 text-white border-red-500/30 backdrop-blur-md'
+            exit={{ opacity: 0, y: -14 }}
+            className={`fixed top-20 right-4 z-50 px-4 py-2.5 rounded-xl shadow-lg text-xs sm:text-sm font-medium flex items-center gap-2 border ${
+              message.type === 'success'
+                ? 'bg-[#0D2E38]/95 text-white border-[#5EEAD4]/35'
+                : 'bg-red-900/95 text-white border-red-400/35'
             }`}
           >
             {message.type === 'success' ? (
-              <CheckCircle2 className="w-4 h-4 text-emerald-400" />
+              <CheckCircle2 className="w-4 h-4 text-[#5EEAD4]" />
             ) : (
-              <X className="w-4 h-4 text-red-400" />
+              <X className="w-4 h-4 text-red-300" />
             )}
             <span>{message.text}</span>
           </motion.div>
         )}
       </AnimatePresence>
 
-      {/* DEVELOPER PROFILE EXCLUSIVE CARD */}
-      <div className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-[#0c1a1a] via-[#1A3636] to-[#0f2424] text-white p-6 sm:p-12 border-2 border-amber-400/40 shadow-2xl">
-        {/* Ambient Glows */}
-        <div className="absolute top-0 right-1/4 w-96 h-96 bg-amber-400/15 rounded-full blur-3xl pointer-events-none"></div>
-        <div className="absolute bottom-0 right-0 w-80 h-80 bg-emerald-500/15 rounded-full blur-3xl pointer-events-none"></div>
-        <div className="absolute top-1/2 left-0 w-64 h-64 bg-teal-500/10 rounded-full blur-3xl pointer-events-none"></div>
+      {/* Quiet Editorial Top Bar */}
+      <div className="flex items-center justify-between gap-4 mb-6 sm:mb-8">
+        <div className="flex items-center gap-2 text-xs text-[#39506B] font-medium tracking-wide">
+          <span>আমাদের সম্পর্কে</span>
+          {links.tagline && (
+            <>
+              <span aria-hidden="true" className="text-[#C88A5B]">·</span>
+              <span className="truncate">{links.tagline}</span>
+            </>
+          )}
+        </div>
 
-        {/* Top Badges & Admin Action Bar */}
-        <div className="flex flex-wrap items-center justify-between gap-3 mb-8 relative z-10 border-b border-white/10 pb-4">
-          <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-gradient-to-r from-amber-400/20 via-amber-300/15 to-amber-400/20 border border-amber-400/40 text-amber-300 text-xs font-bold uppercase tracking-wider backdrop-blur-sm">
-            <Sparkles className="w-3.5 h-3.5 text-amber-400" />
-            <span>ওয়েবসাইট ডেভেলপার পরিচিতি • Developer Profile</span>
+        {isAdmin && (
+          <div className="flex items-center gap-2 shrink-0">
+            <button
+              type="button"
+              onClick={() => openEditor('basic')}
+              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-[#0F223A] hover:bg-[#173558] text-[#FAF5EC] text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap"
+            >
+              <Pencil className="w-3.5 h-3.5 text-[#E8C99B]" />
+              <span>প্রোফাইল এডিট</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setDeleteConfirm(true)}
+              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-[#0F223A]/15 bg-white/60 hover:bg-red-50 hover:border-red-200 text-[#7F1D1D] text-xs font-medium transition-colors cursor-pointer"
+              title="ডিফল্ট তথ্যে রিসেট করুন"
+              aria-label="প্রোফাইল রিসেট"
+            >
+              <Trash2 className="w-3.5 h-3.5" />
+            </button>
+          </div>
+        )}
+      </div>
+
+      {/* Minimal, Airy Editorial Profile Sheet */}
+      <article className="relative rounded-[28px] bg-white/95 border border-white/95 shadow-[0_24px_70px_rgba(15,34,58,0.08)] overflow-hidden">
+        {/* Subtle Champagne-Teal Top Hairline */}
+        <div
+          aria-hidden="true"
+          className="h-[3px] w-full bg-gradient-to-r from-[#0F223A] via-[#0E7C86] to-[#C88A5B]"
+        />
+
+        {/* Soft Ambient Wash */}
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute -top-32 -right-32 w-96 h-96 rounded-full"
+          style={{ background: 'radial-gradient(circle, rgba(14,124,134,0.10) 0%, transparent 70%)' }}
+        />
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute -bottom-32 -left-24 w-80 h-80 rounded-full"
+          style={{ background: 'radial-gradient(circle, rgba(200,138,91,0.12) 0%, transparent 70%)' }}
+        />
+
+        <div className="relative z-10 p-6 sm:p-10 md:p-14">
+          <div className="grid grid-cols-1 md:grid-cols-12 gap-8 md:gap-12 items-start">
+            {/* LEFT: Minimal Sculpted Portrait Column */}
+            <div className="md:col-span-4 flex flex-col items-center md:items-start">
+              <div className="relative w-full max-w-[260px] aspect-[4/5] rounded-2xl overflow-hidden bg-gradient-to-br from-[#0F223A] via-[#15364C] to-[#0E5D68] shadow-[0_20px_48px_rgba(15,34,58,0.16)] group">
+                {developerProfile.photoUrl ? (
+                  <img
+                    src={developerProfile.photoUrl}
+                    alt={developerProfile.name}
+                    className="w-full h-full object-cover transition-transform duration-700 ease-out group-hover:scale-[1.03]"
+                    referrerPolicy="no-referrer"
+                  />
+                ) : (
+                  <div className="w-full h-full flex flex-col items-center justify-center text-[#F3DFB8] select-none">
+                    <span className="font-cormorant text-6xl font-semibold tracking-wider leading-none">
+                      {getInitials(developerProfile.name)}
+                    </span>
+                    <span className="w-8 h-px bg-[#E8C99B]/55 my-3" />
+                    <span className="text-[11px] tracking-[0.22em] uppercase text-[#CBE7EA]/90 font-medium">
+                      Family Room
+                    </span>
+                  </div>
+                )}
+
+                {/* Delicate Inner Frame Hairline */}
+                <div
+                  aria-hidden="true"
+                  className="pointer-events-none absolute inset-3 rounded-xl border border-white/25"
+                />
+              </div>
+
+              {/* Quiet Meta Lines Under Portrait */}
+              <div className="mt-5 w-full max-w-[260px] space-y-1.5 text-center md:text-left">
+                {links.location && (
+                  <div className="inline-flex md:flex items-center justify-center md:justify-start gap-1.5 text-xs text-[#39506B]">
+                    <MapPin className="w-3.5 h-3.5 text-[#0E7C86] shrink-0" />
+                    <span>{links.location}</span>
+                  </div>
+                )}
+                {links.quote && (
+                  <p className="text-xs italic text-[#4A647A] leading-relaxed pt-1">
+                    “{links.quote}”
+                  </p>
+                )}
+              </div>
+            </div>
+
+            {/* RIGHT: Refined Editorial Typography Column */}
+            <div className="md:col-span-8 flex flex-col justify-between">
+              <div>
+                {developerProfile.title && (
+                  <p className="text-xs sm:text-[13px] font-semibold text-[#0E7C86] tracking-wide mb-2.5">
+                    {developerProfile.title}
+                  </p>
+                )}
+
+                <h1 className="font-serif text-3xl sm:text-5xl font-bold text-[#0F223A] tracking-tight leading-[1.15]">
+                  {primaryName}
+                </h1>
+                {secondaryName && (
+                  <p className="font-cormorant italic text-xl sm:text-2xl text-[#52697D] mt-1">
+                    {secondaryName}
+                  </p>
+                )}
+
+                <div className="w-14 h-[2px] bg-[#C88A5B] my-6" />
+
+                <p className="text-[#263C52] text-[15px] sm:text-base leading-[1.85] whitespace-pre-line max-w-[60ch]">
+                  {developerProfile.bio}
+                </p>
+              </div>
+
+              {/* Minimal Hairline Contact Rows */}
+              {(developerProfile.phone || developerProfile.email) && (
+                <div className="mt-9 pt-6 border-t border-[#0F223A]/10 grid grid-cols-1 sm:grid-cols-2 gap-6">
+                  {developerProfile.phone && (
+                    <div className="flex items-start justify-between gap-3">
+                      <div className="min-w-0">
+                        <span className="text-[11px] text-[#60768A] block mb-1">ফোন</span>
+                        <a
+                          href={`tel:${developerProfile.phone}`}
+                          className="text-sm sm:text-[15px] font-mono font-semibold text-[#0F223A] hover:text-[#0E7C86] transition-colors truncate block"
+                        >
+                          {developerProfile.phone}
+                        </a>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => handleCopy(developerProfile.phone!, 'phone')}
+                        className="mt-4 p-2 rounded-lg text-[#52697D] hover:text-[#0F223A] hover:bg-[#0F223A]/5 transition-colors cursor-pointer shrink-0"
+                        aria-label="ফোন নম্বর কপি করুন"
+                        title="কপি করুন"
+                      >
+                        {copiedField === 'phone' ? (
+                          <Check className="w-4 h-4 text-emerald-600" />
+                        ) : (
+                          <Copy className="w-4 h-4" />
+                        )}
+                      </button>
+                    </div>
+                  )}
+
+                  {developerProfile.email && (
+                    <div className="flex items-start justify-between gap-3">
+                      <div className="min-w-0">
+                        <span className="text-[11px] text-[#60768A] block mb-1">ইমেইল</span>
+                        <a
+                          href={`mailto:${developerProfile.email}`}
+                          className="text-sm sm:text-[15px] font-mono font-semibold text-[#0F223A] hover:text-[#0E7C86] transition-colors truncate block"
+                        >
+                          {developerProfile.email}
+                        </a>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => handleCopy(developerProfile.email!, 'email')}
+                        className="mt-4 p-2 rounded-lg text-[#52697D] hover:text-[#0F223A] hover:bg-[#0F223A]/5 transition-colors cursor-pointer shrink-0"
+                        aria-label="ইমেইল কপি করুন"
+                        title="কপি করুন"
+                      >
+                        {copiedField === 'email' ? (
+                          <Check className="w-4 h-4 text-emerald-600" />
+                        ) : (
+                          <Copy className="w-4 h-4" />
+                        )}
+                      </button>
+                    </div>
+                  )}
+                </div>
+              )}
+
+              {/* Minimal Social Text Links with Hover Arrow */}
+              {socialEntries.length > 0 && (
+                <div className="mt-7 pt-6 border-t border-[#0F223A]/10 flex flex-wrap items-center gap-x-6 gap-y-3">
+                  {socialEntries.map((item) => (
+                    <a
+                      key={item.key}
+                      href={item.href}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="group inline-flex items-center gap-1 text-sm font-medium text-[#1E354B] hover:text-[#0E7C86] transition-colors border-b border-transparent hover:border-[#0E7C86]/60 pb-0.5"
+                    >
+                      <span>{item.label}</span>
+                      <ArrowUpRight className="w-3.5 h-3.5 text-[#7A8FA1] group-hover:text-[#0E7C86] group-hover:translate-x-0.5 group-hover:-translate-y-0.5 transition-all" />
+                    </a>
+                  ))}
+                </div>
+              )}
+            </div>
           </div>
 
-          {/* Admin Edit & Delete Buttons */}
+          {/* Bottom Editable 3-Column Editorial Highlights (Zero Nested Boxes) */}
+          {highlights.length > 0 && (
+            <div className="mt-12 pt-8 border-t border-[#0F223A]/10 grid grid-cols-1 md:grid-cols-3 gap-8 md:gap-10">
+              {highlights.map((item) => (
+                <div key={item.num} className="flex flex-col">
+                  <span className="font-mono text-xs text-[#C88A5B] font-semibold mb-1.5">
+                    {item.num}
+                  </span>
+                  {item.title && (
+                    <h2 className="font-serif text-lg font-bold text-[#0F223A] mb-1.5 leading-snug">
+                      {item.title}
+                    </h2>
+                  )}
+                  {item.desc && (
+                    <p className="text-sm text-[#4A6277] leading-relaxed">
+                      {item.desc}
+                    </p>
+                  )}
+                </div>
+              ))}
+            </div>
+          )}
+
+          {/* Subtle Quick Edit Footer Row for Admins */}
           {isAdmin && (
-            <div className="flex items-center gap-2">
+            <div className="mt-10 pt-5 border-t border-[#0F223A]/8 flex flex-wrap items-center justify-end gap-4 text-xs text-[#52697D]">
               <button
                 type="button"
-                onClick={() => setEditingDevProfile({ ...developerProfile })}
-                className="inline-flex items-center gap-1.5 px-4 py-1.5 bg-gradient-to-r from-amber-400 to-amber-300 hover:from-amber-300 hover:to-amber-400 text-stone-950 font-bold text-xs rounded-full shadow-md transition-all active:scale-95 cursor-pointer"
-                title="ডেভেলপার তথ্য পরিবর্তন ও সংরক্ষণ করুন"
+                onClick={() => openEditor('basic')}
+                className="hover:text-[#0F223A] transition-colors cursor-pointer"
               >
-                <Edit2 className="w-3.5 h-3.5" />
-                <span>এডিট করুন</span>
+                পরিচিতি ও ছবি সম্পাদনা
               </button>
+              <span aria-hidden="true" className="text-[#CBD5E1]">·</span>
               <button
                 type="button"
-                onClick={() => setDeleteDevConfirm(true)}
-                className="inline-flex items-center gap-1.5 px-3.5 py-1.5 bg-red-500/20 hover:bg-red-500/30 text-red-200 border border-red-400/30 font-medium text-xs rounded-full transition-all cursor-pointer"
-                title="ডিফল্ট তথ্যে রিসেট / ডিলিট করুন"
+                onClick={() => openEditor('contact')}
+                className="hover:text-[#0F223A] transition-colors cursor-pointer"
               >
-                <Trash2 className="w-3.5 h-3.5" />
-                <span>রিসেট / ডিলিট</span>
+                যোগাযোগ ও লিংক
+              </button>
+              <span aria-hidden="true" className="text-[#CBD5E1]">·</span>
+              <button
+                type="button"
+                onClick={() => openEditor('highlights')}
+                className="hover:text-[#0F223A] transition-colors cursor-pointer"
+              >
+                মূল বৈশিষ্ট্যসমূহ
               </button>
             </div>
           )}
         </div>
+      </article>
 
-        {/* Profile Content Body */}
-        <div className="flex flex-col md:flex-row items-center md:items-start gap-8 sm:gap-12 relative z-10">
-          {/* Developer Picture Frame with Radiant Ring */}
-          <div className="relative group shrink-0">
-            <div className="w-36 h-36 sm:w-44 sm:h-44 rounded-full p-2 bg-gradient-to-tr from-amber-400 via-amber-200 to-emerald-400 shadow-2xl ring-4 ring-amber-400/25 group-hover:scale-105 transition-transform duration-500">
-              <div className="w-full h-full rounded-full overflow-hidden bg-stone-900 border-2 border-white/90 flex items-center justify-center shadow-inner">
-                {developerProfile.photoUrl ? (
-                  <img 
-                    src={developerProfile.photoUrl} 
-                    alt={developerProfile.name} 
-                    className="w-full h-full object-cover"
-                    referrerPolicy="no-referrer"
-                  />
-                ) : (
-                  <div className="w-full h-full flex flex-col items-center justify-center bg-gradient-to-br from-[#122b2b] to-stone-950 text-amber-200">
-                    <Code2 className="w-14 h-14 text-amber-300 mb-1 opacity-90" />
-                    <span className="text-[10px] font-mono tracking-widest uppercase text-amber-400 font-bold">DEVELOPER</span>
-                  </div>
-                )}
-              </div>
-            </div>
-          </div>
-
-          {/* Developer Information */}
-          <div className="flex-1 text-center md:text-left">
-            {/* Premium Font Developer Name */}
-            <h1 className="text-3xl sm:text-5xl font-serif font-black tracking-wide text-transparent bg-clip-text bg-gradient-to-r from-amber-100 via-amber-200 to-amber-400 drop-shadow-md mb-2">
-              {developerProfile.name}
-            </h1>
-
-            {/* Title / Profession Badge */}
-            {developerProfile.title && (
-              <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-amber-400/15 border border-amber-400/35 text-amber-200 text-xs sm:text-sm font-semibold mb-5 shadow-xs">
-                <Briefcase className="w-3.5 h-3.5 text-amber-400" />
-                <span>{developerProfile.title}</span>
-              </div>
-            )}
-
-            {/* Details / Bio */}
-            <p className="text-stone-200 text-sm sm:text-base leading-relaxed mb-6 whitespace-pre-line font-light">
-              {developerProfile.bio}
-            </p>
-
-            {/* Quick Contact: Phone & Email */}
-            <div className="flex flex-wrap items-center justify-center md:justify-start gap-3 mb-6">
-              {developerProfile.phone && (
-                <a
-                  href={`tel:${developerProfile.phone}`}
-                  className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-emerald-500/20 hover:bg-emerald-500/30 text-emerald-300 border border-emerald-400/40 text-xs sm:text-sm font-semibold transition-all shadow-xs hover:scale-105 active:scale-95"
-                  title="সরাসরি কল করুন"
-                >
-                  <Phone className="w-3.5 h-3.5 text-emerald-400" />
-                  <span className="font-mono">{developerProfile.phone}</span>
-                </a>
-              )}
-
-              {developerProfile.email && (
-                <a
-                  href={`mailto:${developerProfile.email}`}
-                  className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-blue-500/20 hover:bg-blue-500/30 text-blue-300 border border-blue-400/40 text-xs sm:text-sm font-semibold transition-all shadow-xs hover:scale-105 active:scale-95"
-                  title="ইমেইল পাঠান"
-                >
-                  <Mail className="w-3.5 h-3.5 text-blue-400" />
-                  <span className="font-mono">{developerProfile.email}</span>
-                </a>
-              )}
-            </div>
-
-            {/* Social Accounts Bar */}
-            <div className="pt-4 border-t border-white/10 flex flex-wrap items-center justify-center md:justify-start gap-2.5">
-              <span className="text-xs text-stone-400 font-medium mr-1">সামাজিক যোগাযোগ:</span>
-
-              {developerProfile.socialLinks?.facebook && (
-                <a
-                  href={developerProfile.socialLinks.facebook.startsWith('http') ? developerProfile.socialLinks.facebook : `https://${developerProfile.socialLinks.facebook}`}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-white/10 hover:bg-[#1877F2] text-white text-xs font-medium transition-all border border-white/20 shadow-xs hover:scale-105"
-                  title="Facebook Profile"
-                >
-                  <svg className="w-3.5 h-3.5 fill-current" viewBox="0 0 24 24">
-                    <path d="M24 12.073c0-6.627-5.373-12-12-12s-12 5.373-12 12c0 5.99 4.388 10.954 10.125 11.854v-8.385H7.078v-3.47h3.047V9.43c0-3.007 1.792-4.669 4.533-4.669 1.312 0 2.686.235 2.686.235v2.953H15.83c-1.491 0-1.956.925-1.956 1.874v2.25h3.328l-.532 3.47h-2.796v8.385C19.612 23.027 24 18.062 24 12.073z" />
-                  </svg>
-                  <span>Facebook</span>
-                </a>
-              )}
-
-              {developerProfile.socialLinks?.whatsapp && (
-                <a
-                  href={developerProfile.socialLinks.whatsapp.startsWith('http') ? developerProfile.socialLinks.whatsapp : `https://wa.me/${developerProfile.socialLinks.whatsapp.replace(/[^0-9]/g, '')}`}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-white/10 hover:bg-[#25D366] text-white text-xs font-medium transition-all border border-white/20 shadow-xs hover:scale-105"
-                  title="WhatsApp"
-                >
-                  <svg className="w-3.5 h-3.5 fill-current" viewBox="0 0 24 24">
-                    <path d="M12.031 0C5.396 0 .016 5.38.016 12.015c0 2.118.552 4.187 1.6 6.012L0 24l6.166-1.618a11.97 11.97 0 0 0 5.865 1.528h.005c6.635 0 12.016-5.38 12.016-12.015C24.052 5.38 18.671 0 12.031 0zm-.005 21.99a9.96 9.96 0 0 1-5.078-1.385l-.364-.216-3.768.988 1.006-3.673-.238-.378a9.96 9.96 0 0 1-1.528-5.31c0-5.502 4.478-9.98 9.98-9.98 2.666 0 5.172 1.038 7.057 2.924a9.93 9.93 0 0 1 2.923 7.056c0 5.503-4.478 9.98-9.988 9.98z" />
-                  </svg>
-                  <span>WhatsApp</span>
-                </a>
-              )}
-
-              {developerProfile.socialLinks?.github && (
-                <a
-                  href={developerProfile.socialLinks.github.startsWith('http') ? developerProfile.socialLinks.github : `https://${developerProfile.socialLinks.github}`}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-white/10 hover:bg-stone-800 text-white text-xs font-medium transition-all border border-white/20 shadow-xs hover:scale-105"
-                  title="GitHub Profile"
-                >
-                  <svg className="w-3.5 h-3.5 fill-current" viewBox="0 0 24 24">
-                    <path fillRule="evenodd" clipRule="evenodd" d="M12 2C6.477 2 2 6.484 2 12.017c0 4.425 2.865 8.18 6.839 9.504.5.092.682-.217.682-.483 0-.237-.008-.868-.013-1.703-2.782.605-3.369-1.343-3.369-1.343-.454-1.158-1.11-1.466-1.11-1.466-.908-.62.069-.608.069-.608 1.003.07 1.53 1.032 1.53 1.032.892 1.53 2.341 1.088 2.91.832.092-.647.35-1.088.636-1.338-2.22-.253-4.555-1.113-4.555-4.951 0-1.093.39-1.988 1.029-2.688-.103-.253-.446-1.272.098-2.65 0 0 .84-.27 2.75 1.026A9.564 9.564 0 0112 6.844c.85.004 1.705.115 2.504.337 1.909-1.296 2.747-1.027 2.747-1.027.546 1.379.202 2.398.1 2.651.64.7 1.028 1.595 1.028 2.688 0 3.848-2.339 4.695-4.566 4.943.359.309.678.92.678 1.855 0 1.338-.012 2.419-.012 2.747 0 .268.18.58.688.482A10.019 10.019 0 0022 12.017C22 6.484 17.522 2 12 2z" />
-                  </svg>
-                  <span>GitHub</span>
-                </a>
-              )}
-
-              {developerProfile.socialLinks?.linkedin && (
-                <a
-                  href={developerProfile.socialLinks.linkedin.startsWith('http') ? developerProfile.socialLinks.linkedin : `https://${developerProfile.socialLinks.linkedin}`}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-white/10 hover:bg-[#0A66C2] text-white text-xs font-medium transition-all border border-white/20 shadow-xs hover:scale-105"
-                  title="LinkedIn Profile"
-                >
-                  <svg className="w-3.5 h-3.5 fill-current" viewBox="0 0 24 24">
-                    <path d="M19 3a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h14m-.5 15.5v-5.3a3.26 3.26 0 0 0-3.26-3.26c-.85 0-1.84.52-2.28 1.3v-1.11h-2.79v8.37h2.79v-4.93c0-.77.62-1.4 1.39-1.4a1.4 1.4 0 0 1 1.4 1.4v4.93h2.75M6.46 8.76a1.53 1.53 0 1 0 0-3.06 1.53 1.53 0 0 0 0 3.06m1.39 9.74v-8.37H5.07v8.37h2.78z" />
-                  </svg>
-                  <span>LinkedIn</span>
-                </a>
-              )}
-
-              {developerProfile.socialLinks?.website && (
-                <a
-                  href={developerProfile.socialLinks.website.startsWith('http') ? developerProfile.socialLinks.website : `https://${developerProfile.socialLinks.website}`}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-white/10 hover:bg-amber-400 hover:text-stone-950 text-white text-xs font-medium transition-all border border-white/20 shadow-xs hover:scale-105"
-                  title="ওয়েবসাইট / পোর্টফোলিও"
-                >
-                  <Globe className="w-3.5 h-3.5" />
-                  <span>Website</span>
-                </a>
-              )}
-            </div>
-          </div>
-        </div>
-
-        {/* Feature Highlights Footer */}
-        <div className="mt-10 pt-6 border-t border-white/10 grid grid-cols-1 sm:grid-cols-3 gap-4 text-center">
-          <div className="flex flex-col items-center p-3 rounded-2xl bg-white/5 border border-white/5">
-            <Terminal className="w-5 h-5 text-amber-400 mb-1" />
-            <h4 className="text-xs font-bold text-amber-200">কাস্টম আর্কিটেকচার</h4>
-            <p className="text-[11px] text-stone-300 font-light mt-0.5">রিয়েল-টাইম ক্লাউড সিঙ্ক ও দ্রুতগতির ইন্টারফেস</p>
-          </div>
-
-          <div className="flex flex-col items-center p-3 rounded-2xl bg-white/5 border border-white/5">
-            <ShieldCheck className="w-5 h-5 text-emerald-400 mb-1" />
-            <h4 className="text-xs font-bold text-emerald-200">ডেটা সুরক্ষা ও নিরাপত্তা</h4>
-            <p className="text-[11px] text-stone-300 font-light mt-0.5">অ্যাডমিন অ্যাক্সেস রুলস ও সুরক্ষিত রেকর্ড</p>
-          </div>
-
-          <div className="flex flex-col items-center p-3 rounded-2xl bg-white/5 border border-white/5">
-            <HeartHandshake className="w-5 h-5 text-rose-400 mb-1" />
-            <h4 className="text-xs font-bold text-rose-200">পারিবারিক ঐতিহ্য সংরক্ষণ</h4>
-            <p className="text-[11px] text-stone-300 font-light mt-0.5">প্রজন্ম থেকে প্রজন্মে অম্লান ভালোবাসার মেলবন্ধন</p>
-          </div>
-        </div>
-      </div>
-
-      {/* DEVELOPER PROFILE EDIT MODAL (Admin Only) */}
+      {/* CLEAN TABBED EDIT MODAL (Admin Only — Everything Editable!) */}
       <AnimatePresence>
-        {editingDevProfile && (
-          <motion.div 
+        {editingProfile && (
+          <motion.div
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
-            className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-3 sm:p-4 backdrop-blur-sm overflow-y-auto"
-            onClick={() => setEditingDevProfile(null)}
+            className="fixed inset-0 z-50 flex items-center justify-center bg-[#09182D]/72 p-3 sm:p-5 overflow-y-auto"
+            onClick={() => setEditingProfile(null)}
           >
-            <motion.div 
-              initial={{ scale: 0.95, y: 20 }}
+            <motion.div
+              initial={{ scale: 0.96, y: 16 }}
               animate={{ scale: 1, y: 0 }}
-              exit={{ scale: 0.95, y: 20 }}
-              className="bg-white rounded-3xl p-6 sm:p-8 max-w-2xl w-full shadow-2xl my-6 border border-stone-200 max-h-[92vh] overflow-y-auto text-left"
+              exit={{ scale: 0.96, y: 16 }}
+              className="bg-[#FAF9F6] rounded-2xl max-w-2xl w-full shadow-2xl border border-[#0F223A]/10 overflow-hidden my-6 max-h-[90vh] flex flex-col"
               onClick={(e) => e.stopPropagation()}
             >
-              <div className="flex justify-between items-center mb-6 pb-4 border-b border-stone-200">
-                <h3 className="text-xl font-serif font-bold text-[#1A3636] flex items-center gap-2">
-                  <Code2 className="w-5 h-5 text-amber-600" />
-                  <span>ডেভেলপার প্রোফাইল সম্পাদনা (Edit Profile)</span>
-                </h3>
-                <button 
-                  onClick={() => setEditingDevProfile(null)}
-                  className="text-stone-400 hover:text-stone-600 p-1.5 rounded-full hover:bg-stone-100 cursor-pointer"
+              {/* Modal Header */}
+              <div className="px-6 py-5 border-b border-[#0F223A]/10 flex items-center justify-between bg-white">
+                <div>
+                  <h3 className="font-serif text-xl font-bold text-[#0F223A]">
+                    প্রোফাইল সম্পাদনা
+                  </h3>
+                  <p className="text-xs text-[#60768A] mt-0.5">
+                    নাম, ছবি, পরিচিতি, যোগাযোগ ও নিচের বৈশিষ্ট্য—সবকিছু পরিবর্তনযোগ্য
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setEditingProfile(null)}
+                  className="p-2 rounded-lg text-[#60768A] hover:text-[#0F223A] hover:bg-[#0F223A]/5 cursor-pointer"
+                  aria-label="বন্ধ করুন"
                 >
                   <X className="w-5 h-5" />
                 </button>
               </div>
 
-              <div className="space-y-4">
-                {/* Developer Picture Upload */}
-                <div className="flex flex-col sm:flex-row items-center gap-4 p-4 rounded-2xl bg-stone-50 border border-stone-200">
-                  <div className="w-20 h-20 rounded-full overflow-hidden border-2 border-amber-400 bg-white shrink-0 shadow-sm">
-                    {editingDevProfile.photoUrl ? (
-                      <img src={editingDevProfile.photoUrl} alt="Preview" className="w-full h-full object-cover" />
-                    ) : (
-                      <div className="w-full h-full flex items-center justify-center text-stone-400">
-                        <ImageIcon className="w-8 h-8 opacity-40" />
-                      </div>
-                    )}
-                  </div>
-                  <div className="flex-1 w-full text-center sm:text-left">
-                    <label className="cursor-pointer inline-flex items-center gap-2 px-4 py-2 bg-[#1A3636] hover:bg-[#254d4d] text-white rounded-full text-xs font-semibold transition-colors shadow-xs">
-                      <ImageIcon className="w-4 h-4 text-amber-300" />
-                      <span>{uploading ? 'প্রসেস হচ্ছে...' : 'ছবি পরিবর্তন বা আপলোড করুন'}</span>
-                      <input type="file" accept="image/*" className="hidden" onChange={handleDevImageUpload} disabled={uploading} />
-                    </label>
-                    <p className="text-[11px] text-stone-500 mt-1.5">স্পষ্ট পোর্ট্রেট ছবি আপলোড করুন (সর্বোচ্চ ৫ MB)</p>
-                  </div>
-                </div>
-
-                {/* Name & Title */}
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                  <div>
-                    <label className="block text-xs font-bold text-stone-700 mb-1">ডেভেলপারের নাম *</label>
-                    <input 
-                      type="text" 
-                      value={editingDevProfile.name} 
-                      onChange={e => setEditingDevProfile({ ...editingDevProfile, name: e.target.value })}
-                      placeholder="মো: ওমর ফারুক"
-                      className="w-full p-2.5 text-sm border border-stone-300 rounded-xl focus:ring-2 focus:ring-[#1A3636] outline-none"
-                    />
-                  </div>
-
-                  <div>
-                    <label className="block text-xs font-bold text-stone-700 mb-1">পদবি / পেশা (Title / Role)</label>
-                    <input 
-                      type="text" 
-                      value={editingDevProfile.title} 
-                      onChange={e => setEditingDevProfile({ ...editingDevProfile, title: e.target.value })}
-                      placeholder="সফটওয়্যার ডেভেলপার"
-                      className="w-full p-2.5 text-sm border border-stone-300 rounded-xl focus:ring-2 focus:ring-[#1A3636] outline-none"
-                    />
-                  </div>
-                </div>
-
-                {/* Bio / Details */}
-                <div>
-                  <label className="block text-xs font-bold text-stone-700 mb-1">বিস্তারিত বিবরণ (Details / Bio)</label>
-                  <textarea 
-                    value={editingDevProfile.bio} 
-                    onChange={e => setEditingDevProfile({ ...editingDevProfile, bio: e.target.value })}
-                    rows={4}
-                    placeholder="ডেভেলপারের অভিজ্ঞতা, কাজের বিবরণ ও বার্তা..."
-                    className="w-full p-2.5 text-sm border border-stone-300 rounded-xl focus:ring-2 focus:ring-[#1A3636] outline-none"
-                  />
-                </div>
-
-                {/* Phone & Email */}
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                  <div>
-                    <label className="block text-xs font-bold text-stone-700 mb-1">ফোন নম্বর (Phone)</label>
-                    <input 
-                      type="text" 
-                      value={editingDevProfile.phone || ''} 
-                      onChange={e => setEditingDevProfile({ ...editingDevProfile, phone: e.target.value })}
-                      placeholder="+880 1XXXXXXXXX"
-                      className="w-full p-2.5 text-sm border border-stone-300 rounded-xl focus:ring-2 focus:ring-[#1A3636] outline-none font-mono"
-                    />
-                  </div>
-
-                  <div>
-                    <label className="block text-xs font-bold text-stone-700 mb-1">ইমেইল (Email)</label>
-                    <input 
-                      type="email" 
-                      value={editingDevProfile.email || ''} 
-                      onChange={e => setEditingDevProfile({ ...editingDevProfile, email: e.target.value })}
-                      placeholder="mdomarfaruk3579@gmail.com"
-                      className="w-full p-2.5 text-sm border border-stone-300 rounded-xl focus:ring-2 focus:ring-[#1A3636] outline-none font-mono"
-                    />
-                  </div>
-                </div>
-
-                {/* Social Links */}
-                <div>
-                  <label className="block text-xs font-bold text-stone-700 mb-2">সোশ্যাল মিডিয়া ও লিংক (Social Links)</label>
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                    <div>
-                      <span className="text-[11px] text-stone-500 block mb-0.5">Facebook Profile</span>
-                      <input 
-                        type="text" 
-                        value={editingDevProfile.socialLinks?.facebook || ''} 
-                        onChange={e => setEditingDevProfile({ 
-                          ...editingDevProfile, 
-                          socialLinks: { ...editingDevProfile.socialLinks, facebook: e.target.value } 
-                        })}
-                        placeholder="https://facebook.com/..."
-                        className="w-full p-2 text-xs border border-stone-300 rounded-xl outline-none"
-                      />
-                    </div>
-
-                    <div>
-                      <span className="text-[11px] text-stone-500 block mb-0.5">WhatsApp Number / Link</span>
-                      <input 
-                        type="text" 
-                        value={editingDevProfile.socialLinks?.whatsapp || ''} 
-                        onChange={e => setEditingDevProfile({ 
-                          ...editingDevProfile, 
-                          socialLinks: { ...editingDevProfile.socialLinks, whatsapp: e.target.value } 
-                        })}
-                        placeholder="+8801700000000"
-                        className="w-full p-2 text-xs border border-stone-300 rounded-xl outline-none font-mono"
-                      />
-                    </div>
-
-                    <div>
-                      <span className="text-[11px] text-stone-500 block mb-0.5">GitHub Profile</span>
-                      <input 
-                        type="text" 
-                        value={editingDevProfile.socialLinks?.github || ''} 
-                        onChange={e => setEditingDevProfile({ 
-                          ...editingDevProfile, 
-                          socialLinks: { ...editingDevProfile.socialLinks, github: e.target.value } 
-                        })}
-                        placeholder="https://github.com/..."
-                        className="w-full p-2 text-xs border border-stone-300 rounded-xl outline-none"
-                      />
-                    </div>
-
-                    <div>
-                      <span className="text-[11px] text-stone-500 block mb-0.5">LinkedIn Profile</span>
-                      <input 
-                        type="text" 
-                        value={editingDevProfile.socialLinks?.linkedin || ''} 
-                        onChange={e => setEditingDevProfile({ 
-                          ...editingDevProfile, 
-                          socialLinks: { ...editingDevProfile.socialLinks, linkedin: e.target.value } 
-                        })}
-                        placeholder="https://linkedin.com/in/..."
-                        className="w-full p-2 text-xs border border-stone-300 rounded-xl outline-none"
-                      />
-                    </div>
-
-                    <div className="sm:col-span-2">
-                      <span className="text-[11px] text-stone-500 block mb-0.5">Website / Portfolio Link</span>
-                      <input 
-                        type="text" 
-                        value={editingDevProfile.socialLinks?.website || ''} 
-                        onChange={e => setEditingDevProfile({ 
-                          ...editingDevProfile, 
-                          socialLinks: { ...editingDevProfile.socialLinks, website: e.target.value } 
-                        })}
-                        placeholder="https://..."
-                        className="w-full p-2 text-xs border border-stone-300 rounded-xl outline-none"
-                      />
-                    </div>
-                  </div>
-                </div>
+              {/* Segmented Tabs */}
+              <div className="px-6 pt-4 bg-white border-b border-[#0F223A]/10 flex gap-6 text-xs sm:text-sm font-semibold">
+                {(
+                  [
+                    { id: 'basic', label: 'পরিচিতি ও ছবি' },
+                    { id: 'contact', label: 'যোগাযোগ ও লিংক' },
+                    { id: 'highlights', label: 'মূল বৈশিষ্ট্য (৩টি)' },
+                  ] as const
+                ).map((tab) => (
+                  <button
+                    key={tab.id}
+                    type="button"
+                    onClick={() => setEditTab(tab.id)}
+                    className={`pb-3 border-b-2 transition-colors cursor-pointer whitespace-nowrap ${
+                      editTab === tab.id
+                        ? 'border-[#0E7C86] text-[#0F223A]'
+                        : 'border-transparent text-[#60768A] hover:text-[#0F223A]'
+                    }`}
+                  >
+                    {tab.label}
+                  </button>
+                ))}
               </div>
 
-              {/* Action Buttons */}
-              <div className="mt-8 pt-4 border-t border-stone-200 flex flex-wrap justify-between items-center gap-3">
+              {/* Modal Body */}
+              <div className="p-6 overflow-y-auto flex-1 space-y-5 text-left">
+                {editTab === 'basic' && (
+                  <>
+                    {/* Photo Upload or URL or Remove */}
+                    <div className="flex flex-col sm:flex-row items-center gap-4 pb-5 border-b border-[#0F223A]/10">
+                      <div className="w-20 h-24 rounded-xl overflow-hidden bg-[#0F223A] text-[#F3DFB8] flex items-center justify-center shrink-0">
+                        {editingProfile.photoUrl ? (
+                          <img
+                            src={editingProfile.photoUrl}
+                            alt="Preview"
+                            className="w-full h-full object-cover"
+                          />
+                        ) : (
+                          <span className="font-cormorant text-2xl font-semibold">
+                            {getInitials(editingProfile.name)}
+                          </span>
+                        )}
+                      </div>
+                      <div className="flex-1 w-full space-y-2.5">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <label className="cursor-pointer inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-[#0F223A] hover:bg-[#173558] text-white text-xs font-semibold transition-colors">
+                            <ImageIcon className="w-3.5 h-3.5 text-[#E8C99B]" />
+                            <span>{uploading ? 'প্রসেস হচ্ছে...' : 'ছবি আপলোড'}</span>
+                            <input
+                              type="file"
+                              accept="image/*"
+                              className="hidden"
+                              onChange={handleImageUpload}
+                              disabled={uploading}
+                            />
+                          </label>
+                          {editingProfile.photoUrl && (
+                            <button
+                              type="button"
+                              onClick={() => setEditingProfile({ ...editingProfile, photoUrl: '' })}
+                              className="px-3 py-2 rounded-lg border border-red-200 text-red-700 hover:bg-red-50 text-xs font-medium cursor-pointer"
+                            >
+                              ছবি সরান
+                            </button>
+                          )}
+                        </div>
+                        <input
+                          type="text"
+                          value={editingProfile.photoUrl?.startsWith('data:') ? '' : editingProfile.photoUrl || ''}
+                          onChange={(e) => setEditingProfile({ ...editingProfile, photoUrl: e.target.value })}
+                          placeholder="অথবা ছবির সরাসরি লিংক (https://...) পেস্ট করুন"
+                          className="w-full px-3 py-2 text-xs border border-[#CBD5E1] rounded-lg bg-white outline-none focus:border-[#0E7C86]"
+                        />
+                      </div>
+                    </div>
+
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                      <div>
+                        <label className="block text-xs font-semibold text-[#0F223A] mb-1.5">
+                          পূর্ণ নাম * (যেমন: বাংলা (English))
+                        </label>
+                        <input
+                          type="text"
+                          value={editingProfile.name}
+                          onChange={(e) => setEditingProfile({ ...editingProfile, name: e.target.value })}
+                          className="w-full px-3.5 py-2.5 text-sm border border-[#CBD5E1] rounded-lg bg-white outline-none focus:border-[#0E7C86]"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-xs font-semibold text-[#0F223A] mb-1.5">
+                          পদবি / পেশা
+                        </label>
+                        <input
+                          type="text"
+                          value={editingProfile.title}
+                          onChange={(e) => setEditingProfile({ ...editingProfile, title: e.target.value })}
+                          className="w-full px-3.5 py-2.5 text-sm border border-[#CBD5E1] rounded-lg bg-white outline-none focus:border-[#0E7C86]"
+                        />
+                      </div>
+                    </div>
+
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                      <div>
+                        <label className="block text-xs font-semibold text-[#0F223A] mb-1.5">
+                          অবস্থান / ঠিকানা
+                        </label>
+                        <input
+                          type="text"
+                          value={editingProfile.socialLinks?.location || ''}
+                          onChange={(e) => updateSocial('location', e.target.value)}
+                          placeholder="ঢাকা, বাংলাদেশ"
+                          className="w-full px-3.5 py-2.5 text-sm border border-[#CBD5E1] rounded-lg bg-white outline-none focus:border-[#0E7C86]"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-xs font-semibold text-[#0F223A] mb-1.5">
+                          শীর্ষ ট্যাগলাইন
+                        </label>
+                        <input
+                          type="text"
+                          value={editingProfile.socialLinks?.tagline || ''}
+                          onChange={(e) => updateSocial('tagline', e.target.value)}
+                          placeholder="ফ্যামিলি রুম · নির্মাতা"
+                          className="w-full px-3.5 py-2.5 text-sm border border-[#CBD5E1] rounded-lg bg-white outline-none focus:border-[#0E7C86]"
+                        />
+                      </div>
+                    </div>
+
+                    <div>
+                      <label className="block text-xs font-semibold text-[#0F223A] mb-1.5">
+                        ছোট উক্তি / বার্তা (ছবির নিচে)
+                      </label>
+                      <input
+                        type="text"
+                        value={editingProfile.socialLinks?.quote || ''}
+                        onChange={(e) => updateSocial('quote', e.target.value)}
+                        placeholder="সংক্ষিপ্ত একটি সুন্দর কথা..."
+                        className="w-full px-3.5 py-2.5 text-sm border border-[#CBD5E1] rounded-lg bg-white outline-none focus:border-[#0E7C86]"
+                      />
+                    </div>
+
+                    <div>
+                      <label className="block text-xs font-semibold text-[#0F223A] mb-1.5">
+                        বিস্তারিত পরিচিতি (Bio)
+                      </label>
+                      <textarea
+                        rows={4}
+                        value={editingProfile.bio}
+                        onChange={(e) => setEditingProfile({ ...editingProfile, bio: e.target.value })}
+                        className="w-full px-3.5 py-2.5 text-sm border border-[#CBD5E1] rounded-lg bg-white outline-none focus:border-[#0E7C86] leading-relaxed"
+                      />
+                    </div>
+                  </>
+                )}
+
+                {editTab === 'contact' && (
+                  <>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                      <div>
+                        <label className="flex items-center gap-1.5 text-xs font-semibold text-[#0F223A] mb-1.5">
+                          <Phone className="w-3.5 h-3.5 text-[#0E7C86]" />
+                          <span>ফোন নম্বর</span>
+                        </label>
+                        <input
+                          type="text"
+                          value={editingProfile.phone || ''}
+                          onChange={(e) => setEditingProfile({ ...editingProfile, phone: e.target.value })}
+                          placeholder="+880 1XXXXXXXXX"
+                          className="w-full px-3.5 py-2.5 text-sm font-mono border border-[#CBD5E1] rounded-lg bg-white outline-none focus:border-[#0E7C86]"
+                        />
+                      </div>
+                      <div>
+                        <label className="flex items-center gap-1.5 text-xs font-semibold text-[#0F223A] mb-1.5">
+                          <Mail className="w-3.5 h-3.5 text-[#0E7C86]" />
+                          <span>ইমেইল</span>
+                        </label>
+                        <input
+                          type="email"
+                          value={editingProfile.email || ''}
+                          onChange={(e) => setEditingProfile({ ...editingProfile, email: e.target.value })}
+                          placeholder="name@email.com"
+                          className="w-full px-3.5 py-2.5 text-sm font-mono border border-[#CBD5E1] rounded-lg bg-white outline-none focus:border-[#0E7C86]"
+                        />
+                      </div>
+                    </div>
+
+                    <div className="pt-4 border-t border-[#0F223A]/10">
+                      <div className="flex items-center gap-1.5 text-xs font-semibold text-[#0F223A] mb-3">
+                        <Link2 className="w-3.5 h-3.5 text-[#0E7C86]" />
+                        <span>সোশ্যাল মিডিয়া ও ওয়েব লিংক</span>
+                      </div>
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                        {(
+                          [
+                            ['facebook', 'Facebook', 'https://facebook.com/...'],
+                            ['whatsapp', 'WhatsApp', '+8801700000000'],
+                            ['instagram', 'Instagram', 'https://instagram.com/...'],
+                            ['github', 'GitHub', 'https://github.com/...'],
+                            ['linkedin', 'LinkedIn', 'https://linkedin.com/in/...'],
+                            ['youtube', 'YouTube', 'https://youtube.com/...'],
+                          ] as const
+                        ).map(([key, label, placeholder]) => (
+                          <div key={key}>
+                            <label className="block text-[11px] font-medium text-[#52697D] mb-1">
+                              {label}
+                            </label>
+                            <input
+                              type="text"
+                              value={editingProfile.socialLinks?.[key] || ''}
+                              onChange={(e) => updateSocial(key, e.target.value)}
+                              placeholder={placeholder}
+                              className="w-full px-3 py-2 text-xs font-mono border border-[#CBD5E1] rounded-lg bg-white outline-none focus:border-[#0E7C86]"
+                            />
+                          </div>
+                        ))}
+                        <div className="sm:col-span-2">
+                          <label className="flex items-center gap-1 text-[11px] font-medium text-[#52697D] mb-1">
+                            <Globe className="w-3 h-3" />
+                            <span>Website / Portfolio</span>
+                          </label>
+                          <input
+                            type="text"
+                            value={editingProfile.socialLinks?.website || ''}
+                            onChange={(e) => updateSocial('website', e.target.value)}
+                            placeholder="https://..."
+                            className="w-full px-3 py-2 text-xs font-mono border border-[#CBD5E1] rounded-lg bg-white outline-none focus:border-[#0E7C86]"
+                          />
+                        </div>
+                      </div>
+                    </div>
+                  </>
+                )}
+
+                {editTab === 'highlights' && (
+                  <div className="space-y-5">
+                    <p className="text-xs text-[#52697D]">
+                      নিচের তিনটি শিরোনাম ও বিবরণ প্রোফাইলের নিচের সারিতে পরিচ্ছন্নভাবে দেখানো হবে। ফাঁকা রাখলে সেটি লুকানো থাকবে।
+                    </p>
+                    {(
+                      [
+                        ['০১', 'highlight1Title', 'highlight1Desc'],
+                        ['০২', 'highlight2Title', 'highlight2Desc'],
+                        ['০৩', 'highlight3Title', 'highlight3Desc'],
+                      ] as const
+                    ).map(([num, titleKey, descKey]) => (
+                      <div key={num} className="pb-4 border-b border-[#0F223A]/10 last:border-b-0 space-y-2">
+                        <span className="text-xs font-mono font-semibold text-[#C88A5B]">{num}</span>
+                        <input
+                          type="text"
+                          value={editingProfile.socialLinks?.[titleKey] || ''}
+                          onChange={(e) => updateSocial(titleKey, e.target.value)}
+                          placeholder="শিরোনাম"
+                          className="w-full px-3.5 py-2 text-sm font-semibold border border-[#CBD5E1] rounded-lg bg-white outline-none focus:border-[#0E7C86]"
+                        />
+                        <textarea
+                          rows={2}
+                          value={editingProfile.socialLinks?.[descKey] || ''}
+                          onChange={(e) => updateSocial(descKey, e.target.value)}
+                          placeholder="সংক্ষিপ্ত বিবরণ..."
+                          className="w-full px-3.5 py-2 text-sm border border-[#CBD5E1] rounded-lg bg-white outline-none focus:border-[#0E7C86]"
+                        />
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+
+              {/* Modal Footer */}
+              <div className="px-6 py-4 border-t border-[#0F223A]/10 bg-white flex flex-wrap items-center justify-between gap-3">
                 <button
                   type="button"
-                  onClick={() => setDeleteDevConfirm(true)}
-                  className="px-4 py-2 rounded-full border border-red-300 text-red-600 hover:bg-red-50 text-xs font-semibold cursor-pointer"
+                  onClick={() => setDeleteConfirm(true)}
+                  className="text-xs font-semibold text-red-600 hover:text-red-700 cursor-pointer"
                 >
-                  রিসেট / ডিফল্ট করুন
+                  ডিফল্টে রিসেট করুন
                 </button>
-
-                <div className="flex gap-2">
-                  <button 
+                <div className="flex items-center gap-2">
+                  <button
                     type="button"
-                    onClick={() => setEditingDevProfile(null)}
-                    className="px-5 py-2 border border-stone-300 rounded-full text-xs font-semibold text-stone-600 hover:bg-stone-100 transition-colors cursor-pointer"
+                    onClick={() => setEditingProfile(null)}
+                    className="px-4 py-2 rounded-lg border border-[#CBD5E1] text-xs font-semibold text-[#475569] hover:bg-slate-50 cursor-pointer"
                   >
                     বাতিল
                   </button>
-                  <button 
+                  <button
                     type="button"
-                    onClick={handleSaveDevProfile}
+                    onClick={handleSave}
                     disabled={saving}
-                    className="flex items-center gap-2 px-6 py-2 bg-[#1A3636] hover:bg-[#254d4d] text-white rounded-full text-xs font-semibold transition-all shadow-sm disabled:opacity-50 cursor-pointer"
+                    className="inline-flex items-center gap-1.5 px-5 py-2 rounded-lg bg-[#0F223A] hover:bg-[#173558] text-white text-xs font-semibold transition-colors disabled:opacity-50 cursor-pointer"
                   >
                     {saving ? (
-                      <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin"></div>
+                      <div className="w-3.5 h-3.5 border-2 border-white border-t-transparent rounded-full animate-spin" />
                     ) : (
-                      <Save className="w-4 h-4 text-amber-300" />
+                      <Save className="w-3.5 h-3.5 text-[#E8C99B]" />
                     )}
                     <span>{saving ? 'সংরক্ষণ হচ্ছে...' : 'সংরক্ষণ করুন'}</span>
                   </button>
@@ -666,43 +917,44 @@ export default function AboutUs() {
         )}
       </AnimatePresence>
 
-      {/* Delete / Reset Developer Profile Confirmation Modal */}
+      {/* Reset Confirmation Modal */}
       <AnimatePresence>
-        {deleteDevConfirm && (
-          <motion.div 
+        {deleteConfirm && (
+          <motion.div
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
-            className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4 backdrop-blur-sm"
-            onClick={() => setDeleteDevConfirm(false)}
+            className="fixed inset-0 z-[60] flex items-center justify-center bg-[#09182D]/72 p-4"
+            onClick={() => setDeleteConfirm(false)}
           >
-            <motion.div 
+            <motion.div
               initial={{ scale: 0.95 }}
               animate={{ scale: 1 }}
               exit={{ scale: 0.95 }}
-              className="bg-white rounded-3xl p-6 sm:p-8 max-w-sm w-full shadow-2xl text-center"
-              onClick={e => e.stopPropagation()}
+              className="bg-white rounded-2xl p-6 sm:p-7 max-w-sm w-full text-center shadow-2xl border border-[#0F223A]/10"
+              onClick={(e) => e.stopPropagation()}
             >
-              <div className="w-14 h-14 bg-red-100 text-red-600 rounded-full flex items-center justify-center mx-auto mb-4">
-                <RotateCcw className="w-7 h-7" />
+              <div className="w-12 h-12 rounded-xl bg-red-50 text-red-600 flex items-center justify-center mx-auto mb-3">
+                <RotateCcw className="w-6 h-6" />
               </div>
-              <h3 className="text-lg font-bold text-[#1A3636] mb-2">প্রোফাইল রিসেট নিশ্চিতকরণ</h3>
-              <p className="text-stone-500 text-xs sm:text-sm mb-6">
-                কাস্টম তথ্য মুছে ডেভেলপার প্রোফাইলটিকে পূর্বনির্ধারিত মূল ডিফল্ট তথ্যে ফিরিয়ে নেওয়া হবে।
+              <h3 className="font-serif text-lg font-bold text-[#0F223A] mb-1.5">
+                প্রোফাইল রিসেট করবেন?
+              </h3>
+              <p className="text-xs sm:text-sm text-[#52697D] mb-6 leading-relaxed">
+                বর্তমান কাস্টম তথ্য মুছে ডিফল্ট প্রোফাইল তথ্য ফিরিয়ে আনা হবে।
               </p>
-              
-              <div className="flex gap-3 justify-center">
-                <button 
+              <div className="flex justify-center gap-2.5">
+                <button
                   type="button"
-                  onClick={() => setDeleteDevConfirm(false)}
-                  className="px-5 py-2 rounded-full border border-stone-300 text-xs font-semibold text-stone-700 hover:bg-stone-100 cursor-pointer"
+                  onClick={() => setDeleteConfirm(false)}
+                  className="px-4 py-2 rounded-lg border border-[#CBD5E1] text-xs font-semibold text-[#475569] hover:bg-slate-50 cursor-pointer"
                 >
                   বাতিল
                 </button>
-                <button 
+                <button
                   type="button"
-                  onClick={handleDeleteDevProfile}
-                  className="px-5 py-2 rounded-full bg-red-600 hover:bg-red-700 text-white text-xs font-semibold shadow-sm cursor-pointer"
+                  onClick={handleReset}
+                  className="px-4 py-2 rounded-lg bg-red-600 hover:bg-red-700 text-white text-xs font-semibold cursor-pointer"
                 >
                   রিসেট করুন
                 </button>

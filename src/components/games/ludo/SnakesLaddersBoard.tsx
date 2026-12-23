@@ -76,7 +76,7 @@ export const SnakesLaddersBoard: React.FC<SnakesLaddersBoardProps> = ({
             animate={{ opacity: 1, scale: 1 }}
             exit={{ opacity: 0, scale: 0.9 }}
             transition={{ duration: 0.25 }}
-            className="absolute inset-0 z-50 rounded-3xl bg-stone-950/85 backdrop-blur-md flex flex-col items-center justify-center p-6 text-center shadow-2xl overflow-hidden"
+            className="absolute inset-0 z-50 rounded-3xl bg-stone-950/92 flex flex-col items-center justify-center p-6 text-center shadow-2xl overflow-hidden"
           >
             {lastClimbOrBite.type === 'snake' ? (
               <div className="flex flex-col items-center">

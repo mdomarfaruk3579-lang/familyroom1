@@ -1,8 +1,6 @@
 import React, { forwardRef, useImperativeHandle, useRef, useMemo } from 'react';
 import { Member } from '../types';
-import jsPDF from 'jspdf';
-import { toJpeg } from 'html-to-image';
-import { Sparkles, Users, Globe } from 'lucide-react';
+import { Sparkles, Users, Globe, Crown, Heart, Baby, Shield, MapPin, UserCheck } from 'lucide-react';
 import { getCountryDisplay, isProbashi } from '../data/countries';
 
 export interface FamilyTreePdfDownloaderRef {
@@ -27,10 +25,36 @@ interface LineageNode {
   }[];
 }
 
+const isOmarFaruk = (m: Member): boolean => {
+  const name = (m.name || '').toLowerCase();
+  const nameEn = (m.nameEn || '').toLowerCase();
+  const email = (m.email || '').toLowerCase();
+  return (
+    email === 'mdomarfaruk3579@gmail.com' ||
+    nameEn.includes('omar faruk') ||
+    nameEn.includes('md omar') ||
+    name.includes('ওমর ফারুক')
+  );
+};
+
+const getUnmarriedRank = (role: string): number => {
+  const r = role.trim().toLowerCase();
+  if (!r || r === 'সদস্য' || r === 'member') return 99;
+  if (r.includes('সভাপতি') && !r.includes('সহ') && !r.includes('উপ')) return 1;
+  if (r.includes('সহ-সভাপতি') || r.includes('সহ সভাপতি') || r.includes('উপ-সভাপতি') || r.includes('vice')) return 2;
+  if (r.includes('সাধারণ সম্পাদক') && !r.includes('যুগ্ম') && !r.includes('সহ')) return 3;
+  if (r.includes('যুগ্ম') || r.includes('সহ-সম্পাদক') || r.includes('সহ সম্পাদক')) return 4;
+  if (r.includes('সাংগঠনিক সম্পাদক')) return 5;
+  if (r.includes('কোষাধ্যক্ষ')) return 6;
+  if (r.includes('প্রচার সম্পাদক') || r.includes('দপ্তর সম্পাদক')) return 7;
+  return 8;
+};
+
 export const FamilyTreePdfDownloader = forwardRef<FamilyTreePdfDownloaderRef, FamilyTreePdfDownloaderProps>(
   ({ members }, ref) => {
     const page1Ref = useRef<HTMLDivElement>(null);
     const page2Ref = useRef<HTMLDivElement>(null);
+    const page3Ref = useRef<HTMLDivElement>(null);
 
     // Grandparents
     const grandpas = useMemo(() => members.filter(m => m.type === 'head' || m.type === 'grandpa'), [members]);
@@ -49,60 +73,180 @@ export const FamilyTreePdfDownloader = forwardRef<FamilyTreePdfDownloaderRef, Fa
         .sort((a, b) => (a.order || 0) - (b.order || 0));
     }, [members]);
 
-    // Statistics for সদস্য বিন্যাস (Membership Distribution)
+    // Exact BFS family branch helper (matches Statistics.tsx)
+    const getFamilyMembers = useMemo(() => (rootId: string) => {
+      const familyIds = new Set<string>();
+      const queue = [rootId];
+
+      while (queue.length > 0) {
+        const currentId = queue.shift()!;
+        if (familyIds.has(currentId)) continue;
+
+        familyIds.add(currentId);
+        const currentMember = members.find(m => m.id === currentId);
+
+        const memberSpouses = members.filter(
+          m => m.spouseId === currentId || (currentMember?.spouseId && m.id === currentMember.spouseId)
+        );
+        memberSpouses.forEach(s => {
+          if (!familyIds.has(s.id)) queue.push(s.id);
+        });
+
+        const children = members.filter(
+          m => m.parentId === currentId || memberSpouses.some(s => m.parentId === s.id)
+        );
+        children.forEach(c => {
+          if (!familyIds.has(c.id)) queue.push(c.id);
+        });
+      }
+
+      return Array.from(familyIds)
+        .map(id => members.find(m => m.id === id)!)
+        .filter(Boolean);
+    }, [members]);
+
+    // All 17 Statistics categories for সদস্য বিন্যাস (100% synced with Statistics.tsx)
     const probashiMembers = useMemo(() => members.filter(m => isProbashi(m.currentlyLiveIn)), [members]);
     const deshiMembers = useMemo(() => members.filter(m => !isProbashi(m.currentlyLiveIn)), [members]);
     const maleMembers = useMemo(() => members.filter(m => m.gender === 'male'), [members]);
     const femaleMembers = useMemo(() => members.filter(m => m.gender === 'female'), [members]);
     const spouses = useMemo(() => members.filter(m => m.type === 'spouse'), [members]);
     const grandchildren = useMemo(() => members.filter(m => m.type === 'grandchild'), [members]);
-    const greatGrandchildren = useMemo(() => members.filter(m => m.type === 'great-grandchild' || m.type === 'great-great-grandchild'), [members]);
+    const greatGrandchildren = useMemo(
+      () => members.filter(m => m.type === 'great-grandchild' || m.type === 'great-great-grandchild'),
+      [members]
+    );
+
     const sonsWives = useMemo(() => members.filter(m => {
       const isSpouseOfSon = sons.some(s => s.id === m.spouseId || s.spouseId === m.id);
       return isSpouseOfSon || (m.role && (m.role.includes('পুত্রবধূ') || m.role.includes('ছেলের বউ')));
     }), [members, sons]);
+
     const daughtersHusbands = useMemo(() => members.filter(m => {
       const isSpouseOfDaughter = daughters.some(d => d.id === m.spouseId || d.spouseId === m.id);
       return isSpouseOfDaughter || (m.role && (m.role.includes('জামাই') || m.role.includes('মেয়ের জামাই')));
     }), [members, daughters]);
 
+    const grandchildrenSpouses = useMemo(() => members.filter(m => {
+      const isSpouseOfGrandchild = grandchildren.some(g => g.id === m.spouseId || g.spouseId === m.id);
+      const hasGcSpouseRole = m.role && (
+        m.role.includes('নাতির বউ') ||
+        m.role.includes('নাতনির জামাই') ||
+        m.role.includes('নাতি/নাত্নির')
+      );
+      return isSpouseOfGrandchild || hasGcSpouseRole;
+    }), [members, grandchildren]);
+
+    const ourLineage = useMemo(() => {
+      const familySet = new Set<string>();
+      sons.forEach(son => {
+        getFamilyMembers(son.id).forEach(m => familySet.add(m.id));
+      });
+      return Array.from(familySet).map(id => members.find(m => m.id === id)!).filter(Boolean);
+    }, [members, sons, getFamilyMembers]);
+
+    const auntsLineage = useMemo(() => {
+      const familySet = new Set<string>();
+      daughters.forEach(daughter => {
+        getFamilyMembers(daughter.id).forEach(m => familySet.add(m.id));
+      });
+      return Array.from(familySet).map(id => members.find(m => m.id === id)!).filter(Boolean);
+    }, [members, daughters, getFamilyMembers]);
+
+    const childrenMembers = useMemo(
+      () => members.filter(m => Boolean(m.isChild) || m.childAgeCategory === '৮ বছরের কম'),
+      [members]
+    );
+
+    const unmarriedMembers = useMemo(() => {
+      const rawList = members.filter(m => {
+        const status = (m.maritalStatus || '').trim().toLowerCase();
+        if (status) {
+          return status.includes('অবিবাহিত') || status.includes('unmarried') || status.includes('single');
+        }
+        if (m.unmarriedRole && m.unmarriedRole.trim()) return true;
+        if (isOmarFaruk(m)) return true;
+        const hasSpouse = Boolean(m.spouseId) || members.some(o => o.spouseId === m.id);
+        if (hasSpouse || m.marriageDate) return false;
+        return m.type !== 'spouse' && m.type !== 'grandpa' && m.type !== 'grandma' && m.type !== 'head';
+      });
+
+      const hasExplicitPresident = rawList.some(m => {
+        const r = (m.unmarriedRole || '').trim();
+        return r.includes('সভাপতি') && !r.includes('সহ') && !r.includes('উপ');
+      });
+
+      return rawList
+        .map(m => {
+          let effectiveRole = (m.unmarriedRole || '').trim();
+          if (!effectiveRole) {
+            effectiveRole = !hasExplicitPresident && isOmarFaruk(m)
+              ? 'সভাপতি, অবিবাহিত সংঘ'
+              : 'সদস্য';
+          }
+          return {
+            member: m,
+            effectiveRole,
+            rank: getUnmarriedRank(effectiveRole),
+            customOrder: typeof m.unmarriedOrder === 'number' ? m.unmarriedOrder : 999,
+          };
+        })
+        .sort((a, b) => {
+          if (a.rank !== b.rank) return a.rank - b.rank;
+          if (a.customOrder !== b.customOrder) return a.customOrder - b.customOrder;
+          return (a.member.order || 999) - (b.member.order || 999);
+        });
+    }, [members]);
+
+    // Country-grouped probashi breakdown
+    const probashiByCountry = useMemo(() => {
+      const map = new Map<string, { flag: string; name: string; members: Member[] }>();
+      probashiMembers.forEach(m => {
+        const info = getCountryDisplay(m.currentlyLiveIn);
+        const key = info.name || m.currentlyLiveIn || 'অন্যান্য দেশ';
+        const existing = map.get(key);
+        if (existing) {
+          existing.members.push(m);
+        } else {
+          map.set(key, { flag: info.flag, name: key, members: [m] });
+        }
+      });
+      return Array.from(map.values()).sort((a, b) => b.members.length - a.members.length);
+    }, [probashiMembers]);
+
     // Build orderly lineage for a branch root (son or daughter)
     const buildLineage = (root: Member): LineageNode => {
-      // 1. Root spouse
-      const rootSpouse = members.find(m => 
+      const rootSpouse = members.find(m =>
         m.spouseId === root.id || (root.spouseId && m.id === root.spouseId)
       );
 
-      // 2. Children of root
-      const childrenMembers = members.filter(m => 
+      const childList = members.filter(m =>
         (m.parentId === root.id || (rootSpouse && m.parentId === rootSpouse.id)) &&
         (m.type === 'grandchild' || m.type === 'son' || m.type === 'daughter')
       ).sort((a, b) => (a.order || 0) - (b.order || 0));
 
-      const children = childrenMembers.map(child => {
-        // Child's spouse
-        const childSpouse = members.find(m => 
+      const children = childList.map(child => {
+        const childSpouse = members.find(m =>
           m.spouseId === child.id || (child.spouseId && m.id === child.spouseId)
         );
 
-        // Grandchildren (children of child)
-        const grandChildrenMembers = members.filter(m => 
+        const grandChildrenMembers = members.filter(m =>
           (m.parentId === child.id || (childSpouse && m.parentId === childSpouse.id)) &&
           (m.type === 'great-grandchild' || m.type === 'grandchild')
         ).sort((a, b) => (a.order || 0) - (b.order || 0));
 
         const grandChildren = grandChildrenMembers.map(gc => {
-          const gcSpouse = members.find(m => 
+          const gcSpouse = members.find(m =>
             m.spouseId === gc.id || (gc.spouseId && m.id === gc.spouseId)
           );
-          const greatGrandChildren = members.filter(m => 
+          const greatGrandChildrenList = members.filter(m =>
             (m.parentId === gc.id || (gcSpouse && m.parentId === gcSpouse.id))
           ).sort((a, b) => (a.order || 0) - (b.order || 0));
 
           return {
             member: gc,
             spouse: gcSpouse,
-            children: greatGrandChildren
+            children: greatGrandChildrenList
           };
         });
 
@@ -123,72 +267,88 @@ export const FamilyTreePdfDownloader = forwardRef<FamilyTreePdfDownloaderRef, Fa
     const sonLineages = useMemo(() => sons.map(buildLineage), [sons, members]);
     const daughterLineages = useMemo(() => daughters.map(buildLineage), [daughters, members]);
 
+    const pct = (count: number) =>
+      members.length > 0 ? `${Math.round((count / members.length) * 100)}%` : '0%';
+
+    const totalParentsAndBranches = ourLineage.length + auntsLineage.length;
+    const ourLineageShare = totalParentsAndBranches > 0 ? Math.round((ourLineage.length / totalParentsAndBranches) * 100) : 50;
+    const auntsLineageShare = totalParentsAndBranches > 0 ? 100 - ourLineageShare : 50;
+
+    // 17 complete distribution cards matching Statistics.tsx
+    const distributionStats = useMemo(() => [
+      { label: 'মোট সদস্য', sub: 'সর্বমোট নিবন্ধিত', value: members.length, share: '১০০%', accent: '#E8C99B', bg: '#0E2440', text: '#FFFFFF' },
+      { label: 'অবিবাহিত সংঘ', sub: 'পদ অনুযায়ী তালিকাভুক্ত', value: unmarriedMembers.length, share: pct(unmarriedMembers.length), accent: '#5EEAD4', bg: '#0D3D4A', text: '#FFFFFF' },
+      { label: 'আমাদের বংশ', sub: '৪ ছেলের পরিবার', value: ourLineage.length, share: pct(ourLineage.length), accent: '#FCD34D', bg: '#152F4E', text: '#FFFFFF' },
+      { label: 'ফুফুদের বংশ', sub: '৫ মেয়ের পরিবার', value: auntsLineage.length, share: pct(auntsLineage.length), accent: '#F9A8D4', bg: '#3A1934', text: '#FFFFFF' },
+      { label: 'ছেলেদের বউ', sub: 'পুত্রবধূবৃন্দ', value: sonsWives.length, share: pct(sonsWives.length), accent: '#FDE68A', bg: '#FFFFFF', text: '#0F223A' },
+      { label: 'মেয়েদের জামাই', sub: 'জামাতাবৃন্দ', value: daughtersHusbands.length, share: pct(daughtersHusbands.length), accent: '#7DD3FC', bg: '#FFFFFF', text: '#0F223A' },
+      { label: 'নাতি/নাত্নির বউ/জামাই', sub: 'পরবর্তী প্রজন্মের সঙ্গী', value: grandchildrenSpouses.length, share: pct(grandchildrenSpouses.length), accent: '#FDBA74', bg: '#FFFFFF', text: '#0F223A' },
+      { label: 'শিশু (৮ বছরের কম)', sub: 'পরিবারের কনিষ্ঠতম', value: childrenMembers.length, share: pct(childrenMembers.length), accent: '#6EE7B7', bg: '#FFFFFF', text: '#0F223A' },
+      { label: 'দাদা-দাদি', sub: 'মূল অভিভাবক', value: grandpas.length + grandmas.length, share: pct(grandpas.length + grandmas.length), accent: '#E8C99B', bg: '#FFFFFF', text: '#0F223A' },
+      { label: 'ছেলে', sub: 'পুত্র সন্তান', value: sons.length, share: pct(sons.length), accent: '#38BDF8', bg: '#FFFFFF', text: '#0F223A' },
+      { label: 'মেয়ে', sub: 'কন্যা সন্তান', value: daughters.length, share: pct(daughters.length), accent: '#FB7185', bg: '#FFFFFF', text: '#0F223A' },
+      { label: 'প্রবাসী', sub: `দেশে আছেন ${deshiMembers.length} জন`, value: probashiMembers.length, share: pct(probashiMembers.length), accent: '#10B981', bg: '#ECFDF5', text: '#064E3B' },
+      { label: 'স্ত্রী/স্বামী', sub: 'বিবাহসূত্রে যুক্ত', value: spouses.length, share: pct(spouses.length), accent: '#C084FC', bg: '#FFFFFF', text: '#0F223A' },
+      { label: 'নাতি-নাতনি', sub: 'তৃতীয় প্রজন্ম', value: grandchildren.length, share: pct(grandchildren.length), accent: '#0E7C86', bg: '#FFFFFF', text: '#0F223A' },
+      { label: 'নাতি-নাতনির সন্তান', sub: 'চতুর্থ+ প্রজন্ম', value: greatGrandchildren.length, share: pct(greatGrandchildren.length), accent: '#D97706', bg: '#FFFFFF', text: '#0F223A' },
+      { label: 'পুরুষ', sub: 'মোট পুরুষ সদস্য', value: maleMembers.length, share: pct(maleMembers.length), accent: '#0284C7', bg: '#F0F9FF', text: '#0C4A6E' },
+      { label: 'মহিলা', sub: 'মোট নারী সদস্য', value: femaleMembers.length, share: pct(femaleMembers.length), accent: '#E11D48', bg: '#FFF1F2', text: '#881337' },
+    ], [
+      members.length, unmarriedMembers.length, ourLineage.length, auntsLineage.length,
+      sonsWives.length, daughtersHusbands.length, grandchildrenSpouses.length, childrenMembers.length,
+      grandpas.length, grandmas.length, sons.length, daughters.length, probashiMembers.length,
+      deshiMembers.length, spouses.length, grandchildren.length, greatGrandchildren.length,
+      maleMembers.length, femaleMembers.length
+    ]);
+
+    const capturePage = async (node: HTMLDivElement, label: string): Promise<string> => {
+      const { toJpeg } = await import('html-to-image');
+      try {
+        return await toJpeg(node, {
+          quality: 0.95,
+          backgroundColor: '#FAF8F4',
+          pixelRatio: 2,
+          cacheBust: true,
+        });
+      } catch (err) {
+        console.warn(`Retrying ${label} with skipFonts:`, err);
+        return await toJpeg(node, {
+          quality: 0.92,
+          backgroundColor: '#FAF8F4',
+          pixelRatio: 1.5,
+          skipFonts: true,
+        });
+      }
+    };
+
+    const loadImage = (src: string, label: string): Promise<HTMLImageElement> =>
+      new Promise((resolve, reject) => {
+        const img = new Image();
+        img.onload = () => resolve(img);
+        img.onerror = () => reject(new Error(`Failed to load ${label} JPEG`));
+        img.src = src;
+      });
+
     useImperativeHandle(ref, () => ({
       async downloadPdf(): Promise<boolean> {
-        if (!page1Ref.current || !page2Ref.current) return false;
+        if (!page1Ref.current || !page2Ref.current || !page3Ref.current) return false;
 
         try {
-          const page1 = page1Ref.current;
-          const page2 = page2Ref.current;
-          
-          // Render Page 1 to high-resolution JPEG
-          let imgData1: string;
-          try {
-            imgData1 = await toJpeg(page1, {
-              quality: 0.95,
-              backgroundColor: '#FAF9F6',
-              pixelRatio: 2,
-              cacheBust: true,
-            });
-          } catch (e1) {
-            console.warn("Retrying Page 1 with skipFonts:", e1);
-            imgData1 = await toJpeg(page1, {
-              quality: 0.92,
-              backgroundColor: '#FAF9F6',
-              pixelRatio: 1.5,
-              skipFonts: true,
-            });
+          const imgData1 = await capturePage(page1Ref.current, 'Page 1');
+          const imgData2 = await capturePage(page2Ref.current, 'Page 2');
+          const imgData3 = await capturePage(page3Ref.current, 'Page 3');
+
+          if (!imgData1 || !imgData2 || !imgData3) {
+            throw new Error('Failed to render PDF page images');
           }
 
-          // Render Page 2 to high-resolution JPEG
-          let imgData2: string;
-          try {
-            imgData2 = await toJpeg(page2, {
-              quality: 0.95,
-              backgroundColor: '#FAF9F6',
-              pixelRatio: 2,
-              cacheBust: true,
-            });
-          } catch (e2) {
-            console.warn("Retrying Page 2 with skipFonts:", e2);
-            imgData2 = await toJpeg(page2, {
-              quality: 0.92,
-              backgroundColor: '#FAF9F6',
-              pixelRatio: 1.5,
-              skipFonts: true,
-            });
-          }
+          const [img1, img2, img3] = await Promise.all([
+            loadImage(imgData1, 'Page 1'),
+            loadImage(imgData2, 'Page 2'),
+            loadImage(imgData3, 'Page 3'),
+          ]);
 
-          if (!imgData1 || !imgData2) {
-            throw new Error("Failed to render page images");
-          }
-
-          // Measure dimensions for perfect scaling without text cutting
-          const img1 = new Image();
-          await new Promise<void>((resolve, reject) => {
-            img1.onload = () => resolve();
-            img1.onerror = () => reject(new Error("Failed to load Page 1 JPEG"));
-            img1.src = imgData1;
-          });
-
-          const img2 = new Image();
-          await new Promise<void>((resolve, reject) => {
-            img2.onload = () => resolve();
-            img2.onerror = () => reject(new Error("Failed to load Page 2 JPEG"));
-            img2.src = imgData2;
-          });
-
-          // Landscape A3 format (420mm x 297mm) gives ample width and clarity
+          const { default: jsPDF } = await import('jspdf');
           const pdf = new jsPDF({
             orientation: 'landscape',
             unit: 'mm',
@@ -198,33 +358,53 @@ export const FamilyTreePdfDownloader = forwardRef<FamilyTreePdfDownloaderRef, Fa
           const pdfWidth = pdf.internal.pageSize.getWidth();
           const pdfHeight = pdf.internal.pageSize.getHeight();
 
-          // PAGE 1: Sons & Grandparents (fits entirely on Page 1)
-          const height1 = (img1.naturalHeight * pdfWidth) / img1.naturalWidth;
-          const finalHeight1 = Math.min(height1, pdfHeight);
-          pdf.addImage(imgData1, 'JPEG', 0, 0, pdfWidth, finalHeight1);
+          const addFitPage = (img: HTMLImageElement, data: string, first = false) => {
+            if (!first) pdf.addPage();
+            const ratioHeight = (img.naturalHeight * pdfWidth) / img.naturalWidth;
+            let drawWidth = pdfWidth;
+            let drawHeight = ratioHeight;
+            let offsetX = 0;
+            let offsetY = 0;
 
-          // PAGE 2: Daughters & সদস্য বিন্যাস (Membership Distribution) (fits entirely on Page 2)
-          pdf.addPage();
-          const height2 = (img2.naturalHeight * pdfWidth) / img2.naturalWidth;
-          const finalHeight2 = Math.min(height2, pdfHeight);
-          pdf.addImage(imgData2, 'JPEG', 0, 0, pdfWidth, finalHeight2);
+            if (drawHeight > pdfHeight) {
+              drawHeight = pdfHeight;
+              drawWidth = (img.naturalWidth * pdfHeight) / img.naturalHeight;
+              offsetX = (pdfWidth - drawWidth) / 2;
+            } else {
+              offsetY = (pdfHeight - drawHeight) / 2;
+            }
 
-          // Direct file download on user's device
+            pdf.addImage(data, 'JPEG', offsetX, offsetY, drawWidth, drawHeight);
+          };
+
+          addFitPage(img1, imgData1, true);
+          addFitPage(img2, imgData2);
+          addFitPage(img3, imgData3);
+
           pdf.save('Family_Tree_Full_List.pdf');
           return true;
         } catch (error) {
-          console.error("PDF direct download failed:", error);
+          console.error('PDF direct download failed:', error);
           return false;
         }
       }
     }));
 
+    const downloadDateText = new Date().toLocaleDateString('bn-BD', {
+      year: 'numeric',
+      month: 'long',
+      day: 'numeric'
+    });
+
+    const visibleUnmarried = unmarriedMembers.slice(0, 26);
+    const hiddenUnmarriedCount = Math.max(0, unmarriedMembers.length - visibleUnmarried.length);
+
     return (
-      <div 
-        style={{ 
-          position: 'fixed', 
-          top: 0, 
-          left: '-99999px', 
+      <div
+        style={{
+          position: 'fixed',
+          top: 0,
+          left: '-99999px',
           width: '1550px',
           overflow: 'hidden',
           pointerEvents: 'none',
@@ -234,46 +414,57 @@ export const FamilyTreePdfDownloader = forwardRef<FamilyTreePdfDownloaderRef, Fa
         aria-hidden="true"
       >
         {/* ========================================================================= */}
-        {/* PAGE 1: DADA-DADI & 4 SONS (১ম পৃষ্ঠা: দাদা-দাদি ও ৪ জন ছেলে) */}
+        {/* PAGE 1: GRANDPARENTS & 4 SONS                                             */}
         {/* ========================================================================= */}
-        <div 
+        <div
           ref={page1Ref}
           style={{
             width: '1500px',
-            backgroundColor: '#FAF9F6',
-            color: '#1c1917',
+            minHeight: '1040px',
+            backgroundColor: '#FAF8F4',
+            color: '#0F223A',
           }}
-          className="p-8 rounded-2xl border border-stone-300 font-sans flex flex-col justify-between mb-8"
+          className="p-8 rounded-2xl border-2 border-[#D4C3A3] font-sans flex flex-col justify-between mb-8"
         >
           {/* Document Header - Page 1 */}
-          <div className="text-center pb-5 mb-6 border-b-2 border-[#1A3636]">
-            <div className="inline-flex items-center gap-2 px-4 py-1 rounded-full bg-[#1A3636]/10 text-[#1A3636] font-bold text-xs mb-2">
-              <Sparkles className="w-3.5 h-3.5 text-amber-600" />
-              <span>পারিবারিক ঐতিহ্য ও বংশপরম্পরা</span>
+          <div
+            style={{
+              background: 'linear-gradient(125deg, #09182D 0%, #0F2B48 52%, #0C525E 100%)',
+            }}
+            className="text-center p-6 mb-6 rounded-2xl text-white border border-[#E8C99B]/55"
+          >
+            <div className="inline-flex items-center gap-2 px-4 py-1 rounded-full bg-white/10 text-[#E8C99B] font-bold text-xs mb-2 border border-[#E8C99B]/40">
+              <Sparkles className="w-3.5 h-3.5 text-[#E8C99B]" />
+              <span>পারিবারিক ঐতিহ্য ও বংশপরম্পরা • FAMILY ARCHIVE</span>
             </div>
-            <h1 className="text-3xl font-serif font-extrabold text-[#1A3636] tracking-wide mb-1">
+            <h1 className="text-3xl font-serif font-extrabold text-[#FFF7EA] tracking-wide mb-1">
               হাজী মোঃ সামছুজ্জোহা ও কুতুরের নেসা পরিবার
             </h1>
-            <p className="text-sm text-stone-600 font-medium">
-              সম্পূর্ণ বংশলতিকা ও পারিবারিক বিবরণী (Full Family Tree & Lineage Record) • ১ম পৃষ্ঠা
+            <p className="text-sm text-[#CBE7EA] font-medium">
+              সম্পূর্ণ বংশলতিকা ও পারিবারিক বিবরণী (দাদা-দাদি ও ৪ জন ছেলে) • পৃষ্ঠা ১
             </p>
-            <p className="text-[11px] text-stone-400 mt-1">
-              ডাউনলোড তারিখ: {new Date().toLocaleDateString('bn-BD', { year: 'numeric', month: 'long', day: 'numeric' })}
+            <p className="text-[11px] text-[#E8C99B]/85 mt-1">
+              ডাউনলোড তারিখ: {downloadDateText} • মোট সদস্য: {members.length} জন
             </p>
           </div>
 
-          {/* 1. Dada-Dadi Section (Top Center Regal Box) */}
+          {/* 1. Dada-Dadi Section */}
           <div className="mb-6">
-            <div className="max-w-xl mx-auto bg-gradient-to-r from-[#1A3636] via-[#244c4c] to-[#1A3636] text-white p-4 rounded-2xl shadow-md border-2 border-amber-400/60 text-center">
-              <div className="inline-block px-3 py-0.5 rounded-full bg-amber-400/20 text-amber-300 text-xs font-bold uppercase tracking-wider mb-1.5">
+            <div
+              style={{
+                background: 'linear-gradient(135deg, #0C223B 0%, #133B52 55%, #0D4B55 100%)',
+              }}
+              className="max-w-2xl mx-auto text-white p-4 rounded-2xl border-2 border-[#E8C99B]/70 text-center"
+            >
+              <div className="inline-block px-3.5 py-0.5 rounded-full bg-[#E8C99B]/20 text-[#F3DFB8] text-[11px] font-bold uppercase tracking-wider mb-1.5 border border-[#E8C99B]/40">
                 মূল অভিভাবক (Grandparents)
               </div>
               <div className="flex items-center justify-center gap-8 text-center">
                 <div>
-                  <h3 className="font-serif font-bold text-xl text-amber-200">
+                  <h3 className="font-serif font-bold text-xl text-[#FCECC8]">
                     {grandpas[0]?.name || 'মরহুম হাজী মোঃ সামছুজ্জোহা'}
                   </h3>
-                  <p className="text-xs text-stone-300 font-medium mt-0.5">দাদা (পরিবারের প্রতিষ্ঠাতা)</p>
+                  <p className="text-xs text-[#C7DCE3] font-medium mt-0.5">দাদা (পরিবারের প্রতিষ্ঠাতা)</p>
                   {grandpas[0]?.currentlyLiveIn && grandpas[0]?.currentlyLiveIn !== 'Bangladesh' && (
                     <span className="text-[10px] text-emerald-300">
                       {getCountryDisplay(grandpas[0].currentlyLiveIn).flag} {getCountryDisplay(grandpas[0].currentlyLiveIn).name}
@@ -281,13 +472,13 @@ export const FamilyTreePdfDownloader = forwardRef<FamilyTreePdfDownloaderRef, Fa
                   )}
                 </div>
 
-                <div className="text-2xl text-amber-400 font-bold">•</div>
+                <div className="text-2xl text-[#E8C99B] font-bold">✦</div>
 
                 <div>
-                  <h3 className="font-serif font-bold text-xl text-amber-200">
+                  <h3 className="font-serif font-bold text-xl text-[#FCECC8]">
                     {grandmas[0]?.name || 'মরহুমা কুতুরের নেসা'}
                   </h3>
-                  <p className="text-xs text-stone-300 font-medium mt-0.5">দাদি (পরিবারের রত্নগর্ভা)</p>
+                  <p className="text-xs text-[#C7DCE3] font-medium mt-0.5">দাদি (পরিবারের রত্নগর্ভা)</p>
                   {grandmas[0]?.currentlyLiveIn && grandmas[0]?.currentlyLiveIn !== 'Bangladesh' && (
                     <span className="text-[10px] text-emerald-300">
                       {getCountryDisplay(grandmas[0].currentlyLiveIn).flag} {getCountryDisplay(grandmas[0].currentlyLiveIn).name}
@@ -299,14 +490,14 @@ export const FamilyTreePdfDownloader = forwardRef<FamilyTreePdfDownloaderRef, Fa
           </div>
 
           {/* 2. 4 Boxes for 4 Sons */}
-          <div className="mb-6 flex-1">
-            <div className="flex items-center justify-between mb-4 pb-2 border-b-2 border-amber-500/40">
-              <h2 className="text-xl font-serif font-bold text-[#1A3636] flex items-center gap-2">
-                <span className="w-3 h-3 rounded-full bg-amber-500 inline-block"></span>
+          <div className="mb-4 flex-1">
+            <div className="flex items-center justify-between mb-4 pb-2 border-b-2 border-[#C88A5B]/50">
+              <h2 className="text-xl font-serif font-bold text-[#0F223A] flex items-center gap-2">
+                <span className="w-3 h-3 rounded-full bg-[#0E7C86] inline-block"></span>
                 <span>১ম সারি: ৪ জন ছেলে ও তাদের পরিবার</span>
               </h2>
-              <span className="text-xs font-bold text-amber-800 bg-amber-100 px-3 py-1 rounded-full">
-                মোট ৪টি পরিবার
+              <span className="text-xs font-bold text-[#0C3848] bg-[#E2F2F3] px-3 py-1 rounded-full border border-[#0E7C86]/30">
+                মোট {sons.length}টি পরিবার • আমাদের বংশ: {ourLineage.length} জন
               </span>
             </div>
 
@@ -314,31 +505,33 @@ export const FamilyTreePdfDownloader = forwardRef<FamilyTreePdfDownloaderRef, Fa
               {sonLineages.map((item, idx) => {
                 const sonCountry = getCountryDisplay(item.member.currentlyLiveIn);
                 return (
-                  <div 
+                  <div
                     key={item.member.id}
-                    className="bg-white rounded-2xl border-2 border-stone-300 shadow-sm overflow-hidden flex flex-col h-full"
+                    className="bg-white rounded-2xl border-2 border-[#CBD6DF] overflow-hidden flex flex-col h-full"
                   >
-                    {/* Box Header: Son Name at top */}
-                    <div className="bg-[#1A3636] text-white p-3 text-center border-b-2 border-amber-400">
-                      <span className="text-[10px] font-bold text-amber-300 uppercase tracking-wider block">
+                    <div
+                      style={{
+                        background: 'linear-gradient(135deg, #0B1D36 0%, #123952 60%, #0E5D68 100%)',
+                      }}
+                      className="text-white p-3 text-center border-b-2 border-[#E8C99B]"
+                    >
+                      <span className="text-[10px] font-bold text-[#E8C99B] uppercase tracking-wider block">
                         {idx === 0 ? '১ম ছেলে (বড় ছেলে)' : idx === 1 ? '২য় ছেলে (মেজো ছেলে)' : idx === 2 ? '৩য় ছেলে (সেজো ছেলে)' : '৪র্থ ছেলে (ছোট ছেলে)'}
                       </span>
-                      <h3 className="font-serif font-bold text-base text-amber-100 leading-snug mt-0.5">
+                      <h3 className="font-serif font-bold text-base text-white leading-snug mt-0.5">
                         {item.member.name}
                       </h3>
                       {item.member.currentlyLiveIn && item.member.currentlyLiveIn !== 'Bangladesh' && (
-                        <span className="inline-flex items-center gap-1 text-[10px] bg-emerald-950/70 text-emerald-300 px-2 py-0.5 rounded-full mt-1 border border-emerald-400/30">
+                        <span className="inline-flex items-center gap-1 text-[10px] bg-emerald-950 text-emerald-300 px-2 py-0.5 rounded-full mt-1 border border-emerald-400/40">
                           <span>{sonCountry.flag}</span> <span>{sonCountry.name}</span>
                         </span>
                       )}
                     </div>
 
-                    {/* Box Content: Wife, Children, Grandchildren in exact serial */}
-                    <div className="p-3.5 space-y-3 text-xs text-stone-800 bg-[#FCFBF9] flex-1">
-                      {/* Spouse */}
-                      <div className="p-2 rounded-xl bg-amber-50 border border-amber-200">
-                        <span className="text-[10px] font-bold text-amber-800 uppercase block">স্ত্রী (Spouse):</span>
-                        <div className="font-bold text-stone-900 text-xs">
+                    <div className="p-3.5 space-y-3 text-xs text-slate-800 bg-[#FCFBF8] flex-1">
+                      <div className="p-2 rounded-xl bg-[#FDF5E6] border border-[#E8C99B]">
+                        <span className="text-[10px] font-bold text-[#8A5B2C] uppercase block">স্ত্রী (Spouse):</span>
+                        <div className="font-bold text-[#0F223A] text-xs">
                           {item.spouse ? item.spouse.name : 'যোগ করা হয়নি'}
                         </div>
                         {item.spouse?.currentlyLiveIn && item.spouse?.currentlyLiveIn !== 'Bangladesh' && (
@@ -348,26 +541,25 @@ export const FamilyTreePdfDownloader = forwardRef<FamilyTreePdfDownloaderRef, Fa
                         )}
                       </div>
 
-                      {/* Children & their descendants */}
                       <div>
-                        <div className="text-[10px] font-bold text-[#1A3636] uppercase tracking-wider mb-1.5 flex items-center justify-between">
+                        <div className="text-[10px] font-bold text-[#0F223A] uppercase tracking-wider mb-1.5 flex items-center justify-between">
                           <span>সন্তান ও বংশধর:</span>
-                          <span className="font-mono text-stone-500 font-normal">({item.children.length} জন)</span>
+                          <span className="font-mono text-slate-500 font-normal">({item.children.length} জন)</span>
                         </div>
 
                         {item.children.length === 0 ? (
-                          <p className="text-[11px] text-stone-400 italic">কোনো সন্তানের তথ্য নেই</p>
+                          <p className="text-[11px] text-slate-400 italic">কোনো সন্তানের তথ্য নেই</p>
                         ) : (
                           <div className="space-y-2">
                             {item.children.map((c, cIdx) => {
                               const childCountry = getCountryDisplay(c.member.currentlyLiveIn);
                               return (
-                                <div key={c.member.id} className="p-2 bg-white rounded-xl border border-stone-200 shadow-2xs">
+                                <div key={c.member.id} className="p-2 bg-white rounded-xl border border-slate-200">
                                   <div className="flex items-start justify-between gap-1">
-                                    <div className="font-bold text-stone-900 text-xs">
+                                    <div className="font-bold text-[#0F223A] text-xs">
                                       {cIdx + 1}. {c.member.name}
                                     </div>
-                                    <span className="text-[9px] bg-stone-100 text-stone-600 px-1.5 py-0.2 rounded font-medium shrink-0">
+                                    <span className="text-[9px] bg-[#EEF4F7] text-[#28485C] px-1.5 py-0.5 rounded font-medium shrink-0">
                                       {c.member.role || 'সন্তান'}
                                     </span>
                                   </div>
@@ -378,23 +570,21 @@ export const FamilyTreePdfDownloader = forwardRef<FamilyTreePdfDownloaderRef, Fa
                                     </div>
                                   )}
 
-                                  {/* Child's spouse */}
                                   {c.spouse && (
-                                    <div className="mt-1 pl-1.5 text-[10px] text-stone-600 border-l border-amber-300">
-                                      স্ত্রী/স্বামী: <strong className="text-stone-800">{c.spouse.name}</strong>
+                                    <div className="mt-1 pl-1.5 text-[10px] text-slate-600 border-l-2 border-[#E8C99B]">
+                                      স্ত্রী/স্বামী: <strong className="text-[#0F223A]">{c.spouse.name}</strong>
                                     </div>
                                   )}
 
-                                  {/* Grandchildren */}
                                   {c.children.length > 0 && (
-                                    <div className="mt-1 pt-1 border-t border-stone-100 pl-1.5 space-y-0.5">
-                                      <span className="text-[8px] text-stone-400 uppercase font-semibold">নাতি-নাতনি:</span>
+                                    <div className="mt-1 pt-1 border-t border-slate-100 pl-1.5 space-y-0.5">
+                                      <span className="text-[8px] text-slate-400 uppercase font-semibold">নাতি-নাতনি:</span>
                                       {c.children.map(gc => (
-                                        <div key={gc.member.id} className="text-[9px] text-stone-700 pl-1 border-l border-emerald-400">
+                                        <div key={gc.member.id} className="text-[9px] text-slate-700 pl-1 border-l border-[#0E7C86]">
                                           • {gc.member.name}
-                                          {gc.spouse && <span className="text-stone-500"> (স্ত্রী/স্বামী: {gc.spouse.name})</span>}
+                                          {gc.spouse && <span className="text-slate-500"> (স্ত্রী/স্বামী: {gc.spouse.name})</span>}
                                           {gc.children.length > 0 && (
-                                            <div className="text-[8px] text-stone-500 pl-1.5">
+                                            <div className="text-[8px] text-slate-500 pl-1.5">
                                               সন্তান: {gc.children.map(ggc => ggc.name).join(', ')}
                                             </div>
                                           )}
@@ -416,48 +606,54 @@ export const FamilyTreePdfDownloader = forwardRef<FamilyTreePdfDownloaderRef, Fa
           </div>
 
           {/* Page 1 Footer */}
-          <div className="mt-4 pt-3 border-t border-stone-200 text-center text-xs text-stone-500 flex justify-between items-center">
+          <div className="mt-4 pt-3 border-t border-[#D8CEBE] text-center text-xs text-slate-600 flex justify-between items-center">
             <span>পারিবারিক ওয়েবসাইট ও সংরক্ষণাগার (Family Room Archive)</span>
-            <span className="font-serif text-[#1A3636] font-bold">ঐক্য, সম্প্রীতি ও চিরন্তন ভালোবাসা</span>
-            <span className="font-bold text-stone-700">পৃষ্ঠা ১ এর ২</span>
+            <span className="font-serif text-[#0F223A] font-bold">ঐক্য, সম্প্রীতি ও চিরন্তন ভালোবাসা</span>
+            <span className="font-bold text-[#0F223A]">পৃষ্ঠা ১ এর ৩</span>
           </div>
         </div>
 
         {/* ========================================================================= */}
-        {/* PAGE 2: 5 DAUGHTERS & SODOSSO BINNAS (২য় পৃষ্ঠা: ৫ জন মেয়ে ও সদস্য বিন্যাস) */}
+        {/* PAGE 2: 5 DAUGHTERS                                                       */}
         {/* ========================================================================= */}
-        <div 
+        <div
           ref={page2Ref}
           style={{
             width: '1500px',
-            backgroundColor: '#FAF9F6',
-            color: '#1c1917',
+            minHeight: '1040px',
+            backgroundColor: '#FAF8F4',
+            color: '#0F223A',
           }}
-          className="p-8 rounded-2xl border border-stone-300 font-sans flex flex-col justify-between"
+          className="p-8 rounded-2xl border-2 border-[#D4C3A3] font-sans flex flex-col justify-between mb-8"
         >
           {/* Document Header - Page 2 */}
-          <div className="text-center pb-4 mb-5 border-b-2 border-[#1A3636]">
-            <div className="inline-flex items-center gap-2 px-4 py-1 rounded-full bg-[#1A3636]/10 text-[#1A3636] font-bold text-xs mb-1.5">
-              <Sparkles className="w-3.5 h-3.5 text-amber-600" />
-              <span>পারিবারিক ঐতিহ্য ও বংশপরম্পরা</span>
+          <div
+            style={{
+              background: 'linear-gradient(125deg, #270A1B 0%, #3F1630 50%, #10324C 100%)',
+            }}
+            className="text-center p-6 mb-6 rounded-2xl text-white border border-[#E8C99B]/55"
+          >
+            <div className="inline-flex items-center gap-2 px-4 py-1 rounded-full bg-white/10 text-[#F5D6B3] font-bold text-xs mb-2 border border-[#E8C99B]/40">
+              <Heart className="w-3.5 h-3.5 text-rose-300" />
+              <span>ফুফুদের বংশ ও কন্যা সন্তানদের পরিবার</span>
             </div>
-            <h1 className="text-3xl font-serif font-extrabold text-[#1A3636] tracking-wide mb-1">
+            <h1 className="text-3xl font-serif font-extrabold text-[#FFF7EA] tracking-wide mb-1">
               হাজী মোঃ সামছুজ্জোহা ও কুতুরের নেসা পরিবার
             </h1>
-            <p className="text-sm text-stone-600 font-medium">
-              কন্যা সন্তান ও তাদের পরিবার এবং সদস্য বিন্যাস পরিসংখ্যান • ২য় পৃষ্ঠা
+            <p className="text-sm text-[#F4D8DF] font-medium">
+              কন্যা সন্তান ও তাদের পরিবারসমূহের বিস্তারিত তালিকা • পৃষ্ঠা ২
             </p>
           </div>
 
-          {/* 1. 5 Boxes for 5 Daughters */}
-          <div className="mb-6">
-            <div className="flex items-center justify-between mb-3 pb-1.5 border-b-2 border-rose-400/40">
-              <h2 className="text-xl font-serif font-bold text-[#1A3636] flex items-center gap-2">
-                <span className="w-3 h-3 rounded-full bg-rose-500 inline-block"></span>
-                <span>২য় সারি: ৫ জন মেয়ে ও তাদের পরিবার</span>
+          {/* 5 Boxes for 5 Daughters */}
+          <div className="mb-4 flex-1">
+            <div className="flex items-center justify-between mb-4 pb-2 border-b-2 border-rose-400/50">
+              <h2 className="text-xl font-serif font-bold text-[#0F223A] flex items-center gap-2">
+                <span className="w-3 h-3 rounded-full bg-rose-600 inline-block"></span>
+                <span>২য় সারি: ৫ জন মেয়ে ও তাদের পরিবার</span>
               </h2>
-              <span className="text-xs font-bold text-rose-800 bg-rose-100 px-3 py-1 rounded-full">
-                মোট ৫টি পরিবার
+              <span className="text-xs font-bold text-rose-900 bg-rose-50 px-3 py-1 rounded-full border border-rose-200">
+                মোট {daughters.length}টি পরিবার • ফুফুদের বংশ: {auntsLineage.length} জন
               </span>
             </div>
 
@@ -465,31 +661,33 @@ export const FamilyTreePdfDownloader = forwardRef<FamilyTreePdfDownloaderRef, Fa
               {daughterLineages.map((item, idx) => {
                 const daughterCountry = getCountryDisplay(item.member.currentlyLiveIn);
                 return (
-                  <div 
+                  <div
                     key={item.member.id}
-                    className="bg-white rounded-2xl border-2 border-stone-300 shadow-sm overflow-hidden flex flex-col h-full"
+                    className="bg-white rounded-2xl border-2 border-[#D9CDD2] overflow-hidden flex flex-col h-full"
                   >
-                    {/* Box Header: Daughter Name at top */}
-                    <div className="bg-[#244242] text-white p-2.5 text-center border-b-2 border-rose-300">
-                      <span className="text-[10px] font-bold text-amber-200 uppercase tracking-wider block">
+                    <div
+                      style={{
+                        background: 'linear-gradient(135deg, #2D0C20 0%, #4E1B3A 60%, #193A52 100%)',
+                      }}
+                      className="text-white p-2.5 text-center border-b-2 border-[#E8C99B]"
+                    >
+                      <span className="text-[10px] font-bold text-[#F5D6B3] uppercase tracking-wider block">
                         {idx === 0 ? '১ম মেয়ে (বড় মেয়ে)' : idx === 1 ? '২য় মেয়ে (মেজো মেয়ে)' : idx === 2 ? '৩য় মেয়ে (সেজো মেয়ে)' : idx === 3 ? '৪র্থ মেয়ে' : '৫ম মেয়ে (ছোট মেয়ে)'}
                       </span>
-                      <h3 className="font-serif font-bold text-sm sm:text-base text-white leading-snug mt-0.5">
+                      <h3 className="font-serif font-bold text-sm text-white leading-snug mt-0.5">
                         {item.member.name}
                       </h3>
                       {item.member.currentlyLiveIn && item.member.currentlyLiveIn !== 'Bangladesh' && (
-                        <span className="inline-flex items-center gap-1 text-[9px] bg-emerald-950/70 text-emerald-300 px-1.5 py-0.2 rounded-full mt-1 border border-emerald-400/30">
+                        <span className="inline-flex items-center gap-1 text-[9px] bg-emerald-950 text-emerald-300 px-1.5 py-0.5 rounded-full mt-1 border border-emerald-400/40">
                           <span>{daughterCountry.flag}</span> <span>{daughterCountry.name}</span>
                         </span>
                       )}
                     </div>
 
-                    {/* Box Content: Husband, Children, Grandchildren */}
-                    <div className="p-3 space-y-2.5 text-xs text-stone-800 bg-[#FCFBF9] flex-1">
-                      {/* Spouse */}
-                      <div className="p-2 rounded-xl bg-rose-50/80 border border-rose-200">
+                    <div className="p-3 space-y-2.5 text-xs text-slate-800 bg-[#FCFBF8] flex-1">
+                      <div className="p-2 rounded-xl bg-rose-50 border border-rose-200">
                         <span className="text-[9px] font-bold text-rose-800 uppercase block">স্বামী (Husband):</span>
-                        <div className="font-bold text-stone-900 text-xs">
+                        <div className="font-bold text-[#0F223A] text-xs">
                           {item.spouse ? item.spouse.name : 'যোগ করা হয়নি'}
                         </div>
                         {item.spouse?.currentlyLiveIn && item.spouse?.currentlyLiveIn !== 'Bangladesh' && (
@@ -499,26 +697,25 @@ export const FamilyTreePdfDownloader = forwardRef<FamilyTreePdfDownloaderRef, Fa
                         )}
                       </div>
 
-                      {/* Children */}
                       <div>
-                        <div className="text-[10px] font-bold text-[#1A3636] uppercase tracking-wider mb-1.5 flex items-center justify-between">
+                        <div className="text-[10px] font-bold text-[#0F223A] uppercase tracking-wider mb-1.5 flex items-center justify-between">
                           <span>সন্তান ও বংশধর:</span>
-                          <span className="font-mono text-stone-500 font-normal">({item.children.length} জন)</span>
+                          <span className="font-mono text-slate-500 font-normal">({item.children.length} জন)</span>
                         </div>
 
                         {item.children.length === 0 ? (
-                          <p className="text-[11px] text-stone-400 italic">কোনো সন্তানের তথ্য নেই</p>
+                          <p className="text-[11px] text-slate-400 italic">কোনো সন্তানের তথ্য নেই</p>
                         ) : (
                           <div className="space-y-1.5">
                             {item.children.map((c, cIdx) => {
                               const childCountry = getCountryDisplay(c.member.currentlyLiveIn);
                               return (
-                                <div key={c.member.id} className="p-1.5 bg-white rounded-xl border border-stone-200 shadow-2xs">
+                                <div key={c.member.id} className="p-1.5 bg-white rounded-xl border border-slate-200">
                                   <div className="flex items-start justify-between gap-1">
-                                    <div className="font-bold text-stone-900 text-xs leading-tight">
+                                    <div className="font-bold text-[#0F223A] text-xs leading-tight">
                                       {cIdx + 1}. {c.member.name}
                                     </div>
-                                    <span className="text-[8px] bg-stone-100 text-stone-600 px-1 py-0.2 rounded font-medium shrink-0">
+                                    <span className="text-[8px] bg-[#F7EFF2] text-[#5B253A] px-1 py-0.5 rounded font-medium shrink-0">
                                       {c.member.role || 'সন্তান'}
                                     </span>
                                   </div>
@@ -529,21 +726,19 @@ export const FamilyTreePdfDownloader = forwardRef<FamilyTreePdfDownloaderRef, Fa
                                     </div>
                                   )}
 
-                                  {/* Child's spouse */}
                                   {c.spouse && (
-                                    <div className="mt-1 pl-1 text-[9px] text-stone-600 border-l border-rose-300">
-                                      স্ত্রী/স্বামী: <strong className="text-stone-800">{c.spouse.name}</strong>
+                                    <div className="mt-1 pl-1 text-[9px] text-slate-600 border-l-2 border-rose-300">
+                                      স্ত্রী/স্বামী: <strong className="text-[#0F223A]">{c.spouse.name}</strong>
                                     </div>
                                   )}
 
-                                  {/* Grandchildren */}
                                   {c.children.length > 0 && (
-                                    <div className="mt-1 pt-1 border-t border-stone-100 pl-1 space-y-0.5">
-                                      <span className="text-[8px] text-stone-400 uppercase font-semibold">নাতি-নাতনি:</span>
+                                    <div className="mt-1 pt-1 border-t border-slate-100 pl-1 space-y-0.5">
+                                      <span className="text-[8px] text-slate-400 uppercase font-semibold">নাতি-নাতনি:</span>
                                       {c.children.map(gc => (
-                                        <div key={gc.member.id} className="text-[9px] text-stone-700 pl-1 border-l border-emerald-400">
+                                        <div key={gc.member.id} className="text-[9px] text-slate-700 pl-1 border-l border-[#0E7C86]">
                                           • {gc.member.name}
-                                          {gc.spouse && <span className="text-stone-500"> ({gc.spouse.name})</span>}
+                                          {gc.spouse && <span className="text-slate-500"> ({gc.spouse.name})</span>}
                                         </div>
                                       ))}
                                     </div>
@@ -561,93 +756,320 @@ export const FamilyTreePdfDownloader = forwardRef<FamilyTreePdfDownloaderRef, Fa
             </div>
           </div>
 
-          {/* 2. সদস্য বিন্যাস (Membership Distribution Section in empty space below) */}
-          <div className="mt-4 p-5 rounded-2xl bg-gradient-to-r from-[#1A3636] via-[#244c4c] to-[#1A3636] text-white border-2 border-amber-400/50 shadow-md">
-            <div className="flex items-center justify-between mb-3 pb-2 border-b border-white/15">
-              <div className="flex items-center gap-2">
-                <Users className="w-5 h-5 text-amber-300" />
-                <h3 className="text-base font-serif font-bold text-amber-200">
-                  পারিবারিক সদস্য বিন্যাস ও পরিসংখ্যান (Membership Distribution)
-                </h3>
+          {/* Lineage Quick Preview Strip */}
+          <div
+            style={{
+              background: 'linear-gradient(120deg, #0C1F38 0%, #123952 55%, #0E5D68 100%)',
+            }}
+            className="mt-4 p-4 rounded-2xl text-white border border-[#E8C99B]/45 flex items-center justify-between gap-6"
+          >
+            <div className="flex items-center gap-3">
+              <div className="w-10 h-10 rounded-xl bg-[#E8C99B]/20 border border-[#E8C99B]/50 flex items-center justify-center">
+                <Users className="w-5 h-5 text-[#E8C99B]" />
               </div>
-              <div className="flex items-center gap-2 text-xs">
-                <span className="px-3 py-0.5 rounded-full bg-amber-400/20 text-amber-300 font-bold border border-amber-400/30">
-                  সর্বমোট সদস্য: {members.length} জন
-                </span>
-                <span className="px-3 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 font-bold border border-emerald-400/30">
-                  প্রবাসী: {probashiMembers.length} জন
-                </span>
-              </div>
-            </div>
-
-            {/* Stat Cards Grid */}
-            <div className="grid grid-cols-6 gap-3 text-center">
-              <div className="p-2.5 rounded-xl bg-white/10 border border-white/10">
-                <span className="text-[10px] text-amber-200 font-bold uppercase block">মোট সদস্য</span>
-                <span className="text-xl font-bold font-mono text-white mt-0.5 block">{members.length}</span>
-                <span className="text-[9px] text-stone-300 block">১০০% পরিবার</span>
-              </div>
-
-              <div className="p-2.5 rounded-xl bg-white/10 border border-white/10">
-                <span className="text-[10px] text-sky-300 font-bold uppercase block">পুরুষ সদস্য</span>
-                <span className="text-xl font-bold font-mono text-sky-200 mt-0.5 block">{maleMembers.length}</span>
-                <span className="text-[9px] text-sky-300/80 block">
-                  {members.length > 0 ? Math.round((maleMembers.length / members.length) * 100) : 0}%
-                </span>
-              </div>
-
-              <div className="p-2.5 rounded-xl bg-white/10 border border-white/10">
-                <span className="text-[10px] text-rose-300 font-bold uppercase block">নারী সদস্য</span>
-                <span className="text-xl font-bold font-mono text-rose-200 mt-0.5 block">{femaleMembers.length}</span>
-                <span className="text-[9px] text-rose-300/80 block">
-                  {members.length > 0 ? Math.round((femaleMembers.length / members.length) * 100) : 0}%
-                </span>
-              </div>
-
-              <div className="p-2.5 rounded-xl bg-white/10 border border-white/10">
-                <span className="text-[10px] text-amber-300 font-bold uppercase block">ছেলে ও মেয়ে</span>
-                <span className="text-xl font-bold font-mono text-amber-100 mt-0.5 block">{sons.length + daughters.length}</span>
-                <span className="text-[9px] text-amber-200/80 block">ছেলে {sons.length} • মেয়ে {daughters.length}</span>
-              </div>
-
-              <div className="p-2.5 rounded-xl bg-white/10 border border-white/10">
-                <span className="text-[10px] text-teal-300 font-bold uppercase block">দেশে অবস্থানরত</span>
-                <span className="text-xl font-bold font-mono text-teal-200 mt-0.5 block">{deshiMembers.length}</span>
-                <span className="text-[9px] text-teal-300/80 block">বাংলাদেশে</span>
-              </div>
-
-              <div className="p-2.5 rounded-xl bg-white/10 border border-white/10">
-                <span className="text-[10px] text-emerald-300 font-bold uppercase block flex items-center justify-center gap-1">
-                  <Globe className="w-3 h-3 text-emerald-400" />
-                  <span>প্রবাসী</span>
-                </span>
-                <span className="text-xl font-bold font-mono text-emerald-200 mt-0.5 block">{probashiMembers.length}</span>
-                <span className="text-[9px] text-emerald-300/80 block">বিদেশে অবস্থানরত</span>
+              <div>
+                <div className="text-sm font-serif font-bold text-[#FCECC8]">
+                  পরবর্তী পৃষ্ঠায় (পৃষ্ঠা ৩) থাকছে সম্পূর্ণ সদস্য বিন্যাস
+                </div>
+                <div className="text-[11px] text-[#CBE7EA]">
+                  অবিবাহিত সংঘ (পদ অনুযায়ী তালিকা), আমাদের বংশ, ফুফুদের বংশ, ছেলেদের বউ, মেয়েদের জামাই, নাতি/নাত্নির সঙ্গী, শিশু ও প্রবাসী দেশভিত্তিক তালিকা সহ মোট ১৭টি ক্যাটাগরি।
+                </div>
               </div>
             </div>
-
-            {/* Sub-distribution rows */}
-            <div className="grid grid-cols-4 gap-2 mt-2.5 text-center text-[10px] text-stone-200 border-t border-white/10 pt-2">
-              <div className="p-1 rounded bg-black/20">
-                দাদা-দাদি: <strong className="text-amber-200">{grandpas.length + grandmas.length} জন</strong>
-              </div>
-              <div className="p-1 rounded bg-black/20">
-                ছেলেদের বউ: <strong className="text-amber-200">{sonsWives.length} জন</strong>
-              </div>
-              <div className="p-1 rounded bg-black/20">
-                মেয়েদের জামাই: <strong className="text-amber-200">{daughtersHusbands.length} জন</strong>
-              </div>
-              <div className="p-1 rounded bg-black/20">
-                নাতি-নাতনি: <strong className="text-amber-200">{grandchildren.length} জন</strong>
-              </div>
+            <div className="flex items-center gap-3 shrink-0 text-xs">
+              <span className="px-3 py-1 rounded-full bg-white/10 border border-white/20 font-bold text-[#F3DFB8]">
+                মোট সদস্য: {members.length} জন
+              </span>
+              <span className="px-3 py-1 rounded-full bg-teal-400/20 border border-teal-300/40 font-bold text-teal-100">
+                অবিবাহিত সংঘ: {unmarriedMembers.length} জন
+              </span>
             </div>
           </div>
 
           {/* Page 2 Footer */}
-          <div className="mt-4 pt-3 border-t border-stone-200 text-center text-xs text-stone-500 flex justify-between items-center">
+          <div className="mt-4 pt-3 border-t border-[#D8CEBE] text-center text-xs text-slate-600 flex justify-between items-center">
             <span>পারিবারিক ওয়েবসাইট ও সংরক্ষণাগার (Family Room Archive)</span>
-            <span className="font-serif text-[#1A3636] font-bold">ঐক্য, সম্প্রীতি ও চিরন্তন ভালোবাসা</span>
-            <span className="font-bold text-stone-700">পৃষ্ঠা ২ এর ২</span>
+            <span className="font-serif text-[#0F223A] font-bold">ঐক্য, সম্প্রীতি ও চিরন্তন ভালোবাসা</span>
+            <span className="font-bold text-[#0F223A]">পৃষ্ঠা ২ এর ৩</span>
+          </div>
+        </div>
+
+        {/* ========================================================================= */}
+        {/* PAGE 3: COMPLETE সদস্য বিন্যাস (ALL 17 CATEGORIES + UNMARRIED + PROBASHI)   */}
+        {/* ========================================================================= */}
+        <div
+          ref={page3Ref}
+          style={{
+            width: '1500px',
+            minHeight: '1040px',
+            backgroundColor: '#FAF8F4',
+            color: '#0F223A',
+          }}
+          className="p-8 rounded-2xl border-2 border-[#D4C3A3] font-sans flex flex-col justify-between"
+        >
+          {/* Header Banner */}
+          <div
+            style={{
+              background: 'linear-gradient(120deg, #071526 0%, #0F2B48 45%, #0C5763 100%)',
+            }}
+            className="rounded-2xl p-5 mb-5 text-white border border-[#E8C99B]/60 flex items-center justify-between gap-6"
+          >
+            <div>
+              <div className="inline-flex items-center gap-2 px-3 py-0.5 rounded-full bg-[#E8C99B]/20 border border-[#E8C99B]/50 text-[#FCECC8] text-[11px] font-bold mb-1.5">
+                <Sparkles className="w-3.5 h-3.5 text-[#E8C99B]" />
+                <span>সম্পূর্ণ সদস্য বিন্যাস ও পারিবারিক পরিসংখ্যান (ALL 17 CATEGORIES)</span>
+              </div>
+              <h1 className="text-2xl font-serif font-extrabold text-white tracking-wide">
+                হাজী মোঃ সামছুজ্জোহা ও কুতুরের নেসা পরিবার — সদস্য বিন্যাস রিপোর্ট
+              </h1>
+              <p className="text-xs text-[#CBE7EA] mt-0.5">
+                অবিবাহিত সংঘ, বংশগত বিভাজন, বৈবাহিক সম্পর্ক, প্রজন্ম, লিঙ্গ ও প্রবাস অবস্থানের সম্পূর্ণ পরিসংখ্যান
+              </p>
+            </div>
+            <div className="flex items-center gap-2.5 shrink-0">
+              <div className="px-4 py-2 rounded-xl bg-white/10 border border-[#E8C99B]/45 text-center">
+                <div className="text-[10px] text-[#E8C99B] font-bold uppercase">মোট সদস্য</div>
+                <div className="text-2xl font-bold font-mono text-white leading-tight">{members.length}</div>
+              </div>
+              <div className="px-4 py-2 rounded-xl bg-teal-500/20 border border-teal-300/45 text-center">
+                <div className="text-[10px] text-teal-200 font-bold uppercase">দেশে আছেন</div>
+                <div className="text-2xl font-bold font-mono text-white leading-tight">{deshiMembers.length}</div>
+              </div>
+              <div className="px-4 py-2 rounded-xl bg-emerald-500/20 border border-emerald-300/45 text-center">
+                <div className="text-[10px] text-emerald-200 font-bold uppercase">প্রবাসী</div>
+                <div className="text-2xl font-bold font-mono text-white leading-tight">{probashiMembers.length}</div>
+              </div>
+            </div>
+          </div>
+
+          {/* All 17 Categories Grid */}
+          <div className="mb-5">
+            <div className="flex items-center justify-between mb-3 pb-1.5 border-b-2 border-[#0E7C86]/30">
+              <h2 className="text-base font-serif font-bold text-[#0F223A] flex items-center gap-2">
+                <UserCheck className="w-4 h-4 text-[#0E7C86]" />
+                <span>সদস্য বিন্যাসের সকল ১৭টি বিভাগ</span>
+              </h2>
+              <span className="text-[11px] text-slate-600 font-medium">
+                প্রতিটি পরিসংখ্যান ওয়েবসাইটের লাইভ ডেটার সাথে সমন্বিত
+              </span>
+            </div>
+
+            <div className="grid grid-cols-6 gap-2.5">
+              {distributionStats.map((stat, idx) => (
+                <div
+                  key={stat.label}
+                  style={{
+                    backgroundColor: stat.bg,
+                    color: stat.text,
+                    borderColor: stat.accent,
+                  }}
+                  className={`p-3 rounded-xl border-2 flex flex-col justify-between ${
+                    idx === 0 ? 'col-span-2' : 'col-span-1'
+                  }`}
+                >
+                  <div className="flex items-start justify-between gap-2">
+                    <span
+                      style={{ color: stat.text === '#FFFFFF' ? stat.accent : '#0F223A' }}
+                      className="text-[11px] font-bold leading-snug"
+                    >
+                      {stat.label}
+                    </span>
+                    <span
+                      style={{
+                        backgroundColor: stat.text === '#FFFFFF' ? 'rgba(255,255,255,0.14)' : 'rgba(15,34,58,0.08)',
+                        color: stat.text === '#FFFFFF' ? '#FFFFFF' : '#0F223A',
+                      }}
+                      className="text-[10px] font-mono font-bold px-1.5 py-0.5 rounded shrink-0"
+                    >
+                      {stat.share}
+                    </span>
+                  </div>
+                  <div className="mt-1.5 flex items-baseline justify-between gap-2">
+                    <span className="text-2xl font-extrabold font-mono leading-none">
+                      {stat.value}
+                      <span className="text-[11px] font-sans font-semibold opacity-75 ml-1">জন</span>
+                    </span>
+                  </div>
+                  <div className="text-[10px] opacity-80 mt-1 leading-tight">{stat.sub}</div>
+                </div>
+              ))}
+            </div>
+          </div>
+
+          {/* Bottom Executive 2-Column Panels: Unmarried Club + Probashi Country List & Lineage Bar */}
+          <div className="grid grid-cols-12 gap-4 flex-1">
+            {/* Left Panel: অবিবাহিত সংঘ (পদ অনুযায়ী তালিকা) */}
+            <div className="col-span-7 bg-white rounded-2xl border-2 border-[#0E7C86]/35 overflow-hidden flex flex-col">
+              <div
+                style={{
+                  background: 'linear-gradient(120deg, #0B253A 0%, #0E5D68 100%)',
+                }}
+                className="px-4 py-2.5 text-white flex items-center justify-between border-b-2 border-[#E8C99B]"
+              >
+                <div className="flex items-center gap-2">
+                  <Crown className="w-4 h-4 text-[#E8C99B]" />
+                  <span className="font-serif font-bold text-sm text-[#FFF7EA]">
+                    অবিবাহিত সংঘ — পদ অনুযায়ী তালিকা
+                  </span>
+                </div>
+                <span className="text-[10px] font-bold bg-[#E8C99B]/20 text-[#FCECC8] px-2.5 py-0.5 rounded-full border border-[#E8C99B]/40">
+                  মোট {unmarriedMembers.length} জন
+                </span>
+              </div>
+
+              <div className="p-3.5 flex-1">
+                {visibleUnmarried.length === 0 ? (
+                  <p className="text-xs text-slate-500 italic py-4 text-center">কোনো অবিবাহিত সদস্যের তথ্য পাওয়া যায়নি।</p>
+                ) : (
+                  <div className="grid grid-cols-2 gap-2">
+                    {visibleUnmarried.map((entry, idx) => {
+                      const isPresident = entry.rank === 1;
+                      const isCommittee = entry.rank < 99;
+                      return (
+                        <div
+                          key={entry.member.id}
+                          style={
+                            isPresident
+                              ? { backgroundColor: '#FFF7E4', borderColor: '#C88A5B' }
+                              : isCommittee
+                              ? { backgroundColor: '#EEF8F8', borderColor: '#0E7C86' }
+                              : { backgroundColor: '#F8FAFC', borderColor: '#CBD5E1' }
+                          }
+                          className={`px-2.5 py-1.5 rounded-lg border flex items-center justify-between gap-2 ${
+                            isPresident ? 'col-span-2 border-2' : ''
+                          }`}
+                        >
+                          <div className="flex items-center gap-2 min-w-0">
+                            <span
+                              style={{
+                                backgroundColor: isPresident ? '#0F223A' : isCommittee ? '#0E7C86' : '#CBD5E1',
+                                color: isPresident ? '#E8C99B' : isCommittee ? '#FFFFFF' : '#0F223A',
+                              }}
+                              className="w-5 h-5 rounded-full text-[10px] font-bold font-mono flex items-center justify-center shrink-0"
+                            >
+                              {idx + 1}
+                            </span>
+                            <span className="font-bold text-[#0F223A] text-xs truncate">
+                              {entry.member.name}
+                            </span>
+                          </div>
+                          <span
+                            style={{
+                              backgroundColor: isPresident ? '#0F223A' : isCommittee ? '#D8F1F2' : '#E2E8F0',
+                              color: isPresident ? '#FCECC8' : isCommittee ? '#0B4B53' : '#334155',
+                            }}
+                            className="text-[9px] font-bold px-2 py-0.5 rounded-full shrink-0"
+                          >
+                            {isPresident ? `👑 ${entry.effectiveRole}` : entry.effectiveRole}
+                          </span>
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+                {hiddenUnmarriedCount > 0 && (
+                  <p className="text-[10px] text-slate-500 text-center mt-2">
+                    + আরও {hiddenUnmarriedCount} জন সদস্য ওয়েবসাইটের “অবিবাহিত সংঘ” তালিকায় সংরক্ষিত আছেন।
+                  </p>
+                )}
+              </div>
+            </div>
+
+            {/* Right Panel: Lineage Comparison + Probashi Country List */}
+            <div className="col-span-5 flex flex-col gap-3">
+              {/* Lineage Comparison Card */}
+              <div className="bg-white rounded-2xl border-2 border-[#D4C3A3] p-3.5">
+                <div className="flex items-center justify-between mb-2">
+                  <div className="flex items-center gap-1.5 text-xs font-serif font-bold text-[#0F223A]">
+                    <Shield className="w-4 h-4 text-[#C88A5B]" />
+                    <span>বংশগত তুলনা (আমাদের বংশ বনাম ফুফুদের বংশ)</span>
+                  </div>
+                </div>
+                <div className="w-full h-5 rounded-full overflow-hidden flex border border-slate-200 mb-2">
+                  <div
+                    style={{ width: `${ourLineageShare}%`, backgroundColor: '#0F2B48' }}
+                    className="h-full flex items-center justify-center text-[10px] font-bold text-[#FCECC8]"
+                  >
+                    {ourLineageShare}%
+                  </div>
+                  <div
+                    style={{ width: `${auntsLineageShare}%`, backgroundColor: '#9C4B6D' }}
+                    className="h-full flex items-center justify-center text-[10px] font-bold text-white"
+                  >
+                    {auntsLineageShare}%
+                  </div>
+                </div>
+                <div className="flex items-center justify-between text-[11px] font-semibold">
+                  <span className="text-[#0F2B48]">● আমাদের বংশ: {ourLineage.length} জন</span>
+                  <span className="text-[#8B3357]">● ফুফুদের বংশ: {auntsLineage.length} জন</span>
+                </div>
+                <div className="grid grid-cols-2 gap-2 mt-2.5 pt-2 border-t border-slate-100 text-[10px] text-slate-700">
+                  <div className="flex items-center gap-1.5 bg-[#F4F8FA] px-2 py-1 rounded-lg">
+                    <Baby className="w-3.5 h-3.5 text-[#0E7C86]" />
+                    <span>শিশু (৮ বছরের কম): <strong>{childrenMembers.length} জন</strong></span>
+                  </div>
+                  <div className="flex items-center gap-1.5 bg-[#F4F8FA] px-2 py-1 rounded-lg">
+                    <MapPin className="w-3.5 h-3.5 text-[#C88A5B]" />
+                    <span>দেশে অবস্থানরত: <strong>{deshiMembers.length} জন</strong></span>
+                  </div>
+                </div>
+              </div>
+
+              {/* Probashi Breakdown Card */}
+              <div className="bg-white rounded-2xl border-2 border-emerald-200 overflow-hidden flex-1 flex flex-col">
+                <div
+                  style={{ background: 'linear-gradient(120deg, #064E3B 0%, #0E7C86 100%)' }}
+                  className="px-4 py-2 text-white flex items-center justify-between"
+                >
+                  <div className="flex items-center gap-2">
+                    <Globe className="w-4 h-4 text-emerald-200" />
+                    <span className="font-serif font-bold text-xs">প্রবাসী সদস্যদের দেশভিত্তিক সংক্ষেপণ</span>
+                  </div>
+                  <span className="text-[10px] font-bold bg-white/15 px-2 py-0.5 rounded-full">
+                    {probashiMembers.length} জন
+                  </span>
+                </div>
+
+                <div className="p-3 space-y-1.5 flex-1">
+                  {probashiByCountry.length === 0 ? (
+                    <p className="text-xs text-slate-400 italic text-center py-6">
+                      বর্তমানে কোনো প্রবাসী সদস্যের তথ্য নথিভুক্ত নেই।
+                    </p>
+                  ) : (
+                    probashiByCountry.slice(0, 8).map(group => (
+                      <div
+                        key={group.name}
+                        className="px-2.5 py-1.5 rounded-lg bg-[#F0FDF7] border border-emerald-200 flex items-center justify-between gap-2"
+                      >
+                        <div className="min-w-0">
+                          <div className="text-xs font-bold text-[#064E3B] truncate">
+                            {group.flag} {group.name}
+                          </div>
+                          <div className="text-[9px] text-slate-600 truncate">
+                            {group.members.map(m => m.name).join(', ')}
+                          </div>
+                        </div>
+                        <span className="text-[10px] font-mono font-bold bg-emerald-700 text-white px-2 py-0.5 rounded-full shrink-0">
+                          {group.members.length} জন
+                        </span>
+                      </div>
+                    ))
+                  )}
+                  {probashiByCountry.length > 8 && (
+                    <p className="text-[9px] text-slate-500 text-center">
+                      + আরও {probashiByCountry.length - 8}টি দেশে পরিবারের সদস্যরা অবস্থান করছেন।
+                    </p>
+                  )}
+                </div>
+              </div>
+            </div>
+          </div>
+
+          {/* Page 3 Footer */}
+          <div className="mt-4 pt-3 border-t border-[#D8CEBE] text-center text-xs text-slate-600 flex justify-between items-center">
+            <span>পারিবারিক ওয়েবসাইট ও সংরক্ষণাগার • ডাউনলোড তারিখ: {downloadDateText}</span>
+            <span className="font-serif text-[#0F223A] font-bold">সকল ১৭টি সদস্য বিন্যাস বিভাগ অন্তর্ভুক্ত</span>
+            <span className="font-bold text-[#0F223A]">পৃষ্ঠা ৩ এর ৩</span>
           </div>
         </div>
       </div>

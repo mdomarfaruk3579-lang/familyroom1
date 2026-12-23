@@ -29,25 +29,26 @@ export default function ProfileModal({ member, onClose }: ProfileModalProps) {
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
           onClick={onClose}
-          className="absolute inset-0 bg-black/60 backdrop-blur-sm"
+          className="absolute inset-0 bg-black/62"
         />
         
         <motion.div
-          initial={{ opacity: 0, scale: 0.95, y: 20 }}
+          initial={{ opacity: 0, scale: 0.96, y: 16 }}
           animate={{ opacity: 1, scale: 1, y: 0 }}
-          exit={{ opacity: 0, scale: 0.95, y: 20 }}
-          className="relative bg-[#FAF9F6] rounded-3xl shadow-2xl w-full max-w-2xl max-h-[90vh] overflow-y-auto border border-stone-200"
+          exit={{ opacity: 0, scale: 0.96, y: 16 }}
+          transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
+          className="relative bg-[#F4F8FC]/98 rounded-3xl shadow-[0_28px_80px_rgba(7,21,38,0.34)] w-full max-w-2xl max-h-[90vh] overflow-y-auto border border-white/85"
         >
           <button
             onClick={onClose}
-            className="absolute top-4 right-4 p-2 bg-stone-100 hover:bg-stone-200 rounded-full transition-colors z-10 text-stone-700 cursor-pointer"
+            className="absolute top-4 right-4 p-2 glass-chip hover:bg-white/95 rounded-full transition-colors z-10 text-[#0F223A] cursor-pointer"
           >
             <X className="w-5 h-5" />
           </button>
 
           <div className="p-6 sm:p-8">
             <div className="flex flex-col sm:flex-row gap-6 sm:gap-8 items-center sm:items-start">
-              <div className="w-32 h-32 sm:w-36 sm:h-36 rounded-full overflow-hidden border-4 border-amber-400/30 shadow-md shrink-0 bg-stone-100">
+              <div className="w-32 h-32 sm:w-36 sm:h-36 rounded-full overflow-hidden border-4 border-white/85 ring-2 ring-[#0E7C86]/40 shadow-md shrink-0 bg-[#E8F1F5]">
                 {member.photoUrl ? (
                   <img src={member.photoUrl} alt={member.name} className="w-full h-full object-cover" referrerPolicy="no-referrer" />
                 ) : (
@@ -56,8 +57,8 @@ export default function ProfileModal({ member, onClose }: ProfileModalProps) {
               </div>
               
               <div className="flex-1 text-center sm:text-left">
-                <h2 className="text-2xl sm:text-3xl font-serif font-bold text-[#1A3636] mb-1.5">{member.name}</h2>
-                <div className="inline-block px-3.5 py-1 bg-[#1A3636] text-amber-200 rounded-full font-medium mb-3.5 tracking-wide text-xs sm:text-sm shadow-xs">
+                <h2 className="text-2xl sm:text-3xl font-serif font-bold text-[#0F223A] mb-1.5">{member.name}</h2>
+                <div className="inline-block px-3.5 py-1 bg-gradient-to-r from-[#0F2442] to-[#0E5D68] text-[#F3DEC0] rounded-full font-medium mb-3.5 tracking-wide text-xs sm:text-sm shadow-xs">
                   {translateRole(member.role)}
                 </div>
                 
@@ -149,9 +150,9 @@ export default function ProfileModal({ member, onClose }: ProfileModalProps) {
                 
                 {/* Bio with compact 'See more' toggle */}
                 {member.bio && (
-                  <div className="mt-4 p-3.5 bg-white rounded-2xl border border-stone-200 text-xs sm:text-sm text-stone-700 leading-relaxed text-left shadow-2xs transition-all">
+                  <div className="mt-4 p-3.5 glass-card rounded-2xl text-xs sm:text-sm text-stone-700 leading-relaxed text-left">
                     <div className="flex items-center justify-between mb-1.5">
-                      <div className="flex items-center gap-1.5 font-bold text-[#1A3636]">
+                      <div className="flex items-center gap-1.5 font-bold text-[#0F223A]">
                         <Info className="w-3.5 h-3.5 text-amber-600" />
                         <span>{t('shortBio')}</span>
                       </div>
@@ -193,7 +194,7 @@ export default function ProfileModal({ member, onClose }: ProfileModalProps) {
             {/* Life Timeline Milestones */}
             {member.timeline && member.timeline.length > 0 && (
               <div className="mt-6 pt-5 border-t border-stone-200">
-                <div className="flex items-center gap-2 font-serif font-bold text-base text-[#1A3636] mb-3">
+                <div className="flex items-center gap-2 font-serif font-bold text-base text-[#0F223A] mb-3">
                   <Calendar className="w-4 h-4 text-amber-600" />
                   <span>{t('timelineTitle')}</span>
                 </div>
@@ -218,7 +219,7 @@ export default function ProfileModal({ member, onClose }: ProfileModalProps) {
             {/* Gallery */}
             {member.gallery && member.gallery.length > 0 && (
               <div className="mt-6 pt-5 border-t border-stone-200">
-                <div className="flex items-center gap-2 font-semibold text-[#1A3636] mb-3">
+                <div className="flex items-center gap-2 font-semibold text-[#0F223A] mb-3">
                   <ImageIcon className="w-4 h-4 text-amber-600" />
                   <span className="font-serif text-base">{t('familyGallery')}</span>
                 </div>

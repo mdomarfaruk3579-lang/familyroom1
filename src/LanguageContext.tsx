@@ -280,7 +280,11 @@ export const LanguageProvider: React.FC<{ children: React.ReactNode }> = ({ chil
   const lang: Language = 'bn';
 
   useEffect(() => {
-    localStorage.setItem('familyroom_lang', 'bn');
+    try {
+      localStorage.setItem('familyroom_lang', 'bn');
+    } catch {
+      // ignore storage failures in private/sandboxed iframes
+    }
     document.documentElement.lang = 'bn';
     document.body.classList.add('font-bn');
     document.body.classList.remove('font-en');

@@ -159,7 +159,16 @@ export default function Admin() {
         }
       }
       if (memberData.nameEn) dataToSave.nameEn = memberData.nameEn.trim();
-      if (memberData.maritalStatus) dataToSave.maritalStatus = memberData.maritalStatus.trim();
+      if (memberData.maritalStatus) {
+        dataToSave.maritalStatus = memberData.maritalStatus.trim();
+      } else {
+        dataToSave.maritalStatus = '';
+      }
+      dataToSave.unmarriedRole = memberData.unmarriedRole?.trim() || null;
+      dataToSave.unmarriedOrder =
+        typeof memberData.unmarriedOrder === 'number' && !Number.isNaN(memberData.unmarriedOrder)
+          ? memberData.unmarriedOrder
+          : null;
       dataToSave.fatherId = memberData.fatherId || null;
       if (memberData.fatherName) dataToSave.fatherName = memberData.fatherName.trim();
       dataToSave.motherId = memberData.motherId || null;
@@ -384,7 +393,7 @@ export default function Admin() {
       {/* Edit/Add Member Modal */}
       <AnimatePresence>
         {editingMember && (
-          <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/60 backdrop-blur-sm overflow-y-auto">
+          <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/68 overflow-y-auto">
             <motion.div 
               initial={{ scale: 0.95, opacity: 0 }}
               animate={{ scale: 1, opacity: 1 }}
@@ -579,6 +588,73 @@ export default function Admin() {
                     <option value="বাগদান সম্পন্ন">বাগদান সম্পন্ন (Engaged)</option>
                     <option value="অন্যান্য">অন্যান্য (Other)</option>
                   </select>
+                </div>
+
+                {/* Unmarried Association Designation (অবিবাহিত সংঘের পদ) */}
+                <div>
+                  <label className="block text-xs font-semibold uppercase tracking-wider text-stone-700 mb-1.5">
+                    অবিবাহিত সংঘের পদ (Unmarried Group Role)
+                  </label>
+                  <select
+                    value={
+                      [
+                        '',
+                        'সভাপতি, অবিবাহিত সংঘ',
+                        'সহ-সভাপতি, অবিবাহিত সংঘ',
+                        'সাধারণ সম্পাদক, অবিবাহিত সংঘ',
+                        'যুগ্ম সাধারণ সম্পাদক, অবিবাহিত সংঘ',
+                        'সাংগঠনিক সম্পাদক, অবিবাহিত সংঘ',
+                        'কোষাধ্যক্ষ, অবিবাহিত সংঘ',
+                        'প্রচার সম্পাদক, অবিবাহিত সংঘ',
+                        'দপ্তর সম্পাদক, অবিবাহিত সংঘ',
+                        'সদস্য',
+                      ].includes(editingMember.unmarriedRole || '')
+                        ? (editingMember.unmarriedRole || '')
+                        : '__custom__'
+                    }
+                    onChange={e => {
+                      const val = e.target.value;
+                      if (val !== '__custom__') {
+                        setEditingMember({ ...editingMember, unmarriedRole: val });
+                      }
+                    }}
+                    className="w-full p-2.5 border border-stone-200 rounded-xl focus:ring-2 focus:ring-[#0E7C86] outline-none bg-stone-50 text-sm mb-2"
+                  >
+                    <option value="">-- স্বয়ংক্রিয় (ডিফল্ট: সদস্য) --</option>
+                    <option value="সভাপতি, অবিবাহিত সংঘ">সভাপতি, অবিবাহিত সংঘ</option>
+                    <option value="সহ-সভাপতি, অবিবাহিত সংঘ">সহ-সভাপতি, অবিবাহিত সংঘ</option>
+                    <option value="সাধারণ সম্পাদক, অবিবাহিত সংঘ">সাধারণ সম্পাদক, অবিবাহিত সংঘ</option>
+                    <option value="যুগ্ম সাধারণ সম্পাদক, অবিবাহিত সংঘ">যুগ্ম সাধারণ সম্পাদক, অবিবাহিত সংঘ</option>
+                    <option value="সাংগঠনিক সম্পাদক, অবিবাহিত সংঘ">সাংগঠনিক সম্পাদক, অবিবাহিত সংঘ</option>
+                    <option value="কোষাধ্যক্ষ, অবিবাহিত সংঘ">কোষাধ্যক্ষ, অবিবাহিত সংঘ</option>
+                    <option value="প্রচার সম্পাদক, অবিবাহিত সংঘ">প্রচার সম্পাদক, অবিবাহিত সংঘ</option>
+                    <option value="দপ্তর সম্পাদক, অবিবাহিত সংঘ">দপ্তর সম্পাদক, অবিবাহিত সংঘ</option>
+                    <option value="সদস্য">সদস্য</option>
+                    <option value="__custom__">কাস্টম পদ লিখুন...</option>
+                  </select>
+                  <div className="grid grid-cols-3 gap-2">
+                    <input
+                      type="text"
+                      placeholder="কাস্টম পদ (যেমন: সভাপতি, অবিবাহিত সংঘ)"
+                      value={editingMember.unmarriedRole || ''}
+                      onChange={e => setEditingMember({ ...editingMember, unmarriedRole: e.target.value })}
+                      className="col-span-2 p-2 border border-stone-200 rounded-xl focus:ring-2 focus:ring-[#0E7C86] outline-none bg-stone-50 text-xs"
+                    />
+                    <input
+                      type="number"
+                      min={1}
+                      placeholder="ক্রম (Order)"
+                      value={editingMember.unmarriedOrder ?? ''}
+                      onChange={e =>
+                        setEditingMember({
+                          ...editingMember,
+                          unmarriedOrder: e.target.value ? Number(e.target.value) : undefined,
+                        })
+                      }
+                      className="col-span-1 p-2 border border-stone-200 rounded-xl focus:ring-2 focus:ring-[#0E7C86] outline-none bg-stone-50 text-xs text-center"
+                    />
+                  </div>
+                  <p className="text-[10px] text-stone-500 mt-1">পরিসংখ্যান → অবিবাহিত সংঘ তালিকায় পদ অনুযায়ী দেখাতে ব্যবহৃত হবে</p>
                 </div>
 
                 {/* Marriage Date (বিবাহের তারিখ) */}
@@ -1069,7 +1145,7 @@ export default function Admin() {
       {/* Delete Confirmation Modal */}
       <AnimatePresence>
         {deleteConfirmId && (
-          <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm">
+          <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/68">
             <motion.div 
               initial={{ scale: 0.95, opacity: 0 }}
               animate={{ scale: 1, opacity: 1 }}

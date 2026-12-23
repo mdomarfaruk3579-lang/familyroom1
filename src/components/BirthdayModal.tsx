@@ -1,10 +1,10 @@
 import React, { useState, useRef, useMemo, useEffect } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { Member } from '../types';
 import { useLanguage } from '../LanguageContext';
-import { X, Gift, Download, Upload, Share2, Check, Cake, User, AlertCircle, Heart } from 'lucide-react';
+import { X, Gift, Download, Upload, Share2, Check, Cake, User, AlertCircle, Heart, Mail } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import confetti from 'canvas-confetti';
-import * as htmlToImage from 'html-to-image';
 import { QRCodeSVG } from 'qrcode.react';
 
 interface BirthdayModalProps {
@@ -184,6 +184,7 @@ export default function BirthdayModal({
   const [activeTab, setActiveTab] = useState<'birthdays' | 'anniversaries'>(defaultTab);
 
   // Birthday selection & card state
+  const navigate = useNavigate();
   const [selectedMember, setSelectedMember] = useState<Member | null>(initialSelectedMember || null);
   const [selectedCouple, setSelectedCouple] = useState<CoupleAnniversary | null>(null);
 
@@ -414,6 +415,7 @@ export default function BirthdayModal({
         await document.fonts.ready;
       }
 
+      const htmlToImage = await import('html-to-image');
       const dataUrl = await htmlToImage.toPng(targetRef, {
         quality: 1,
         pixelRatio: 2,
@@ -443,6 +445,7 @@ export default function BirthdayModal({
     } catch (err: any) {
       console.error("Failed to download card image:", err);
       try {
+        const htmlToImage = await import('html-to-image');
         const dataUrl = await htmlToImage.toPng(targetRef, {
           quality: 0.95,
           pixelRatio: 1.5,
@@ -513,22 +516,23 @@ export default function BirthdayModal({
 
   return (
     <div 
-      className="fixed inset-0 z-[9999] overflow-y-auto bg-black/80 backdrop-blur-md flex justify-center items-start pt-14 sm:pt-16 pb-10 px-3 sm:px-6"
+      className="fixed inset-0 z-[9999] overflow-y-auto bg-black/78 flex justify-center items-start pt-14 sm:pt-16 pb-10 px-3 sm:px-6"
       onClick={onClose}
     >
       <motion.div 
-        initial={{ opacity: 0, scale: 0.95, y: 15 }}
+        initial={{ opacity: 0, scale: 0.96, y: 16 }}
         animate={{ opacity: 1, scale: 1, y: 0 }}
-        exit={{ opacity: 0, scale: 0.95, y: 15 }}
-        className="relative bg-[#FAF9F6] w-full max-w-4xl rounded-3xl shadow-2xl border border-stone-200 overflow-hidden flex flex-col my-auto max-h-[88vh]"
+        exit={{ opacity: 0, scale: 0.96, y: 16 }}
+        transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
+        className="relative bg-[#F4F8FC]/98 w-full max-w-4xl rounded-3xl shadow-[0_28px_80px_rgba(7,21,38,0.42)] border border-white/85 overflow-hidden flex flex-col my-auto max-h-[88vh]"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Sticky Header with Tab Navigation */}
-        <div className="sticky top-0 z-30 bg-[#1A3636] text-white px-4 sm:px-6 py-3 flex flex-col gap-2.5 border-b border-amber-400/25 shadow-sm">
+        <div className="sticky top-0 z-30 bg-gradient-to-r from-[#0C1F38] via-[#133A52] to-[#0E5D68] text-white px-4 sm:px-6 py-3 flex flex-col gap-2.5 border-b border-[#E8C99B]/30 shadow-sm">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-2">
               <span className="text-xl">{activeTab === 'birthdays' ? '🎂' : '💍'}</span>
-              <h2 className="text-base sm:text-lg font-serif font-bold text-amber-200">
+              <h2 className="text-base sm:text-lg font-serif font-bold text-[#F3DEC0]">
                 {activeTab === 'birthdays' ? 'সামনে যাদের জন্মদিন' : 'সামনে যাদের বিবাহবার্ষিকী'}
               </h2>
             </div>
@@ -578,6 +582,19 @@ export default function BirthdayModal({
                 {upcomingAnniversaries.length}
               </span>
             </button>
+
+            <button
+              type="button"
+              onClick={() => {
+                onClose();
+                navigate('/invitations');
+              }}
+              className="flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl text-xs font-bold transition cursor-pointer text-[#F3DEC0] hover:bg-white/15 border border-[#E8C99B]/35"
+              title="আমন্ত্রণ কার্ড স্টুডিও খুলুন"
+            >
+              <Mail className="w-3.5 h-3.5 text-[#E8C99B]" />
+              <span>আমন্ত্রণ কার্ড</span>
+            </button>
           </div>
         </div>
 
@@ -623,10 +640,10 @@ export default function BirthdayModal({
                       <div
                         key={m.id}
                         onClick={() => handleSelectMember(m)}
-                        className={`p-3 rounded-2xl border cursor-pointer transition-all flex items-center justify-between ${
+                        className={`p-3 rounded-2xl border cursor-pointer transition-all duration-300 flex items-center justify-between ${
                           isSelected 
-                            ? 'bg-[#1A3636] text-white border-amber-400/50 shadow-md ring-1 ring-amber-400/30' 
-                            : 'bg-white hover:bg-stone-50 text-stone-800 border-stone-200'
+                            ? 'glass-card-active text-white' 
+                            : 'glass-card hover:bg-white/80 text-stone-800'
                         }`}
                       >
                         <div className="flex items-center gap-3">
@@ -677,93 +694,187 @@ export default function BirthdayModal({
             <div className="w-full md:w-7/12 flex flex-col items-center">
               {selectedMember ? (
                 <div className="flex flex-col items-center w-full">
+                  {/* Luxury Editorial Birthday Poster Canvas (1:1 Print Quality) */}
                   <div 
                     ref={cardRef}
-                    className="w-[310px] h-[310px] sm:w-[370px] sm:h-[370px] md:w-[390px] md:h-[390px] rounded-3xl p-4 sm:p-5 shadow-2xl relative flex flex-col justify-between overflow-hidden border border-amber-300/40 select-none text-center bg-[#1A3636]"
+                    className="w-[320px] h-[320px] sm:w-[390px] sm:h-[390px] md:w-[410px] md:h-[410px] rounded-[28px] p-5 sm:p-6 shadow-[0_24px_60px_rgba(7,20,38,0.45)] relative flex flex-col justify-between overflow-hidden select-none text-center"
                     style={{
-                      backgroundImage: `
-                        radial-gradient(circle at 50% 25%, rgba(212, 175, 55, 0.24) 0%, transparent 60%),
-                        radial-gradient(circle at 10% 90%, rgba(46, 125, 97, 0.35) 0%, transparent 50%),
-                        linear-gradient(145deg, #102424 0%, #1A3636 50%, #0c1c1c 100%)
+                      background: `
+                        radial-gradient(circle at 50% 34%, rgba(232, 201, 155, 0.22) 0%, rgba(200, 138, 91, 0.08) 28%, transparent 58%),
+                        radial-gradient(circle at 15% 88%, rgba(14, 124, 134, 0.36) 0%, transparent 50%),
+                        radial-gradient(circle at 86% 12%, rgba(92, 198, 210, 0.16) 0%, transparent 45%),
+                        linear-gradient(155deg, #061224 0%, #0C2544 45%, #0D394A 78%, #07192B 100%)
                       `,
+                      border: '1.5px solid rgba(232, 201, 155, 0.5)',
                     }}
                   >
-                    <div className="absolute inset-3 rounded-2xl border border-amber-400/25 pointer-events-none" />
-                    <div className="absolute top-4 left-4 text-amber-400/30 text-xs font-serif select-none pointer-events-none">✦</div>
-                    <div className="absolute bottom-4 left-4 text-amber-400/30 text-xs font-serif select-none pointer-events-none">✦</div>
-                    <div className="absolute bottom-4 right-4 text-amber-400/30 text-xs font-serif select-none pointer-events-none">✦</div>
+                    {/* Fine Sunburst / Architectural Halo SVG Behind Portrait */}
+                    <svg className="absolute inset-0 w-full h-full pointer-events-none opacity-25" viewBox="0 0 400 400" preserveAspectRatio="xMidYMid slice">
+                      <g stroke="#E8C99B" strokeWidth="0.6" strokeOpacity="0.45" fill="none">
+                        <circle cx="200" cy="176" r="76" strokeDasharray="3 5" />
+                        <circle cx="200" cy="176" r="108" strokeOpacity="0.25" />
+                        <circle cx="200" cy="176" r="142" strokeOpacity="0.14" strokeDasharray="2 7" />
+                        {Array.from({ length: 16 }).map((_, i) => {
+                          const angle = (i * 22.5 * Math.PI) / 180;
+                          const x1 = 200 + Math.cos(angle) * 80;
+                          const y1 = 176 + Math.sin(angle) * 80;
+                          const x2 = 200 + Math.cos(angle) * (i % 2 === 0 ? 132 : 104);
+                          const y2 = 176 + Math.sin(angle) * (i % 2 === 0 ? 132 : 104);
+                          return <line key={i} x1={x1} y1={y1} x2={x2} y2={y2} strokeOpacity={i % 2 === 0 ? '0.4' : '0.2'} />;
+                        })}
+                      </g>
+                    </svg>
 
-                    {/* Top Header */}
-                    <div className="relative z-20 flex items-start justify-between w-full pt-1 px-1">
-                      <div className="text-left max-w-[65%] sm:max-w-[70%]">
-                        <h4 className="font-serif font-extrabold text-[12px] sm:text-[14px] text-amber-300 tracking-wider uppercase leading-tight drop-shadow-sm">
-                          Birthday greetings card
+                    {/* Double Gallery Heirloom Frame */}
+                    <div className="absolute inset-[10px] rounded-[20px] pointer-events-none" style={{ border: '1px solid rgba(232, 201, 155, 0.42)' }} />
+                    <div className="absolute inset-[16px] rounded-[15px] pointer-events-none" style={{ border: '1px dashed rgba(116, 208, 218, 0.28)' }} />
+
+                    {/* Bespoke Vector Corner Filigrees */}
+                    {[
+                      'top-[10px] left-[10px]',
+                      'top-[10px] right-[10px] scale-x-[-1]',
+                      'bottom-[10px] left-[10px] scale-y-[-1]',
+                      'bottom-[10px] right-[10px] scale-[-1]',
+                    ].map((pos, idx) => (
+                      <svg key={idx} className={`absolute w-8 h-8 pointer-events-none ${pos}`} viewBox="0 0 36 36" fill="none">
+                        <path d="M2 24 C2 10, 10 2, 24 2" stroke="#E8C99B" strokeWidth="1.2" strokeOpacity="0.85" />
+                        <path d="M6 18 C6 11, 11 6, 18 6" stroke="#78D4DE" strokeWidth="0.9" strokeOpacity="0.6" />
+                        <polygon points="8,4 11,7 8,10 5,7" fill="#E8C99B" fillOpacity="0.85" />
+                      </svg>
+                    ))}
+
+                    {/* Top Masthead Bar */}
+                    <div className="relative z-20 flex items-start justify-between w-full px-2 pt-0.5">
+                      <div className="text-left">
+                        <div className="flex items-center gap-1.5 mb-0.5">
+                          <span className="inline-block w-4 h-[1px] bg-[#E8C99B]" />
+                          <span className="text-[7.5px] sm:text-[8.5px] font-semibold tracking-[0.26em] uppercase text-[#9ADCE3]">
+                            Celebrating Life
+                          </span>
+                        </div>
+                        <h4
+                          className="font-serif font-bold text-[11px] sm:text-[13px] tracking-[0.16em] uppercase leading-tight text-[#F5E0BE]"
+                          style={{ fontFamily: "'Playfair Display', Georgia, serif" }}
+                        >
+                          Birthday Edition
                         </h4>
-                        <p className="text-[8.5px] sm:text-[9.5px] text-stone-200/90 font-mono tracking-wide mt-0.5">
-                          by familyroom1.vercel.app
+                        <p className="text-[7px] sm:text-[8px] text-[#B8D7E4]/75 font-mono tracking-wider mt-0.5">
+                          familyroom1.vercel.app
                         </p>
                       </div>
 
-                      <div className="bg-white p-1 rounded-xl shadow-md border border-amber-300/60 shrink-0">
+                      <div className="bg-white p-[4px] rounded-xl shadow-lg border border-[#E8C99B]/80 shrink-0">
                         <QRCodeSVG 
                           value="https://familyroom1.vercel.app/" 
-                          size={34} 
+                          size={32} 
                           level="H"
-                          fgColor="#1A3636"
+                          fgColor="#0C2544"
                           bgColor="#FFFFFF"
                         />
                       </div>
                     </div>
 
-                    {/* Center: Portrait + Name */}
-                    <div className="relative z-10 flex flex-col items-center justify-center my-auto px-2">
-                      <div className="relative w-22 h-22 sm:w-26 sm:h-26 mb-2 flex items-center justify-center">
-                        <div className="absolute inset-0 rounded-full bg-amber-400/20 blur-md"></div>
-                        <div className="w-full h-full rounded-full overflow-hidden border-2 border-amber-400/90 relative shadow-xl bg-stone-900 flex items-center justify-center">
-                          {(customPhoto || selectedMember.photoUrl) ? (
-                            <img 
-                              src={customPhoto || selectedMember.photoUrl} 
-                              alt={selectedMember.name} 
-                              crossOrigin="anonymous"
-                              className="w-full h-full object-cover"
-                            />
-                          ) : (
-                            <div className="w-full h-full bg-[#204040] flex items-center justify-center text-3xl font-serif font-bold text-amber-300">
-                              {selectedMember.name.slice(0, 1)}
-                            </div>
-                          )}
+                    {/* Centerpiece: Sculpted Portrait Medallion + Typography */}
+                    <div className="relative z-10 flex flex-col items-center justify-center my-auto px-3">
+                      <div className="relative mb-2.5">
+                        {/* Outer Metallic Gold Bezel */}
+                        <div
+                          className="w-[96px] h-[96px] sm:w-[116px] sm:h-[116px] rounded-full p-[3px] shadow-[0_14px_34px_rgba(0,0,0,0.45)]"
+                          style={{
+                            background: 'linear-gradient(135deg, #F8E8C8 0%, #C88A5B 38%, #63CED8 72%, #F3DEC0 100%)',
+                          }}
+                        >
+                          <div className="w-full h-full rounded-full overflow-hidden border-[3px] border-[#0A203A] bg-[#0D2B45] flex items-center justify-center">
+                            {(customPhoto || selectedMember.photoUrl) ? (
+                              <img 
+                                src={customPhoto || selectedMember.photoUrl} 
+                                alt={selectedMember.name} 
+                                crossOrigin="anonymous"
+                                className="w-full h-full object-cover"
+                              />
+                            ) : (
+                              <div className="w-full h-full bg-gradient-to-br from-[#123859] to-[#0B4A54] flex items-center justify-center text-3xl font-serif font-bold text-[#F5E0BE]">
+                                {selectedMember.name.slice(0, 1)}
+                              </div>
+                            )}
+                          </div>
                         </div>
+
+                        {/* Floating Date Ribbon Below Portrait */}
+                        {selectedBday && (
+                          <div
+                            className="absolute -bottom-2 left-1/2 -translate-x-1/2 whitespace-nowrap px-2.5 py-[2px] rounded-full text-[8px] sm:text-[9px] font-bold tracking-wide shadow-md"
+                            style={{
+                              background: 'linear-gradient(90deg, #F3DEC0 0%, #D9A66E 50%, #F3DEC0 100%)',
+                              color: '#091A30',
+                              border: '1px solid #091A30',
+                            }}
+                          >
+                            {selectedStatus?.isToday
+                              ? 'TODAY • বিশেষ দিন'
+                              : `${toBengaliNumeral(selectedBday.day.toString().padStart(2, '0'))}/${toBengaliNumeral(selectedBday.month.toString().padStart(2, '0'))}`}
+                          </div>
+                        )}
                       </div>
 
-                      <h3 className="text-2xl sm:text-3xl font-serif font-bold text-amber-300 tracking-wider drop-shadow-sm">
+                      <h3
+                        className="text-[24px] sm:text-[31px] font-bold leading-none tracking-wide mt-2"
+                        style={{
+                          fontFamily: "'Playfair Display', Georgia, serif",
+                          color: '#F6E1BF',
+                          textShadow: '0 2px 12px rgba(232, 201, 155, 0.25)',
+                        }}
+                      >
                         {selectedStatus?.isPassed ? 'শুভ জন্মদিন' : 'Happy Birthday'}
                       </h3>
-                      <h4 className="text-base sm:text-lg font-serif font-bold text-white tracking-wide mt-0.5">
+
+                      <div className="flex items-center justify-center gap-2 w-44 my-1.5">
+                        <span className="flex-1 h-[1px]" style={{ background: 'linear-gradient(90deg, transparent, #E8C99B)' }} />
+                        <span className="text-[9px] text-[#78D4DE]">◆</span>
+                        <span className="flex-1 h-[1px]" style={{ background: 'linear-gradient(90deg, #E8C99B, transparent)' }} />
+                      </div>
+
+                      <h4 className="text-[15px] sm:text-[18px] font-serif font-bold text-white tracking-wide leading-snug">
                         {selectedMember.name}
                       </h4>
-                      <p className="text-[10.5px] sm:text-xs text-stone-200/90 italic mt-1 max-w-xs leading-relaxed px-2 font-serif">
+                      {selectedMember.nameEn && (
+                        <p className="text-[8.5px] sm:text-[9.5px] uppercase tracking-[0.18em] text-[#9ADCE3] mt-0.5">
+                          {selectedMember.nameEn}
+                        </p>
+                      )}
+
+                      <p
+                        className="text-[9.5px] sm:text-[10.5px] text-[#DCEBF2]/90 italic mt-2 max-w-[270px] sm:max-w-[300px] leading-relaxed px-2"
+                        style={{ fontFamily: "'Playfair Display', Georgia, serif" }}
+                      >
                         {selectedStatus?.isPassed
-                          ? '"দেরিতে হলেও পরিবারের পক্ষ থেকে জন্মদিনের প্রাণঢালা শুভেচ্ছা ও দীর্ঘায়ু কামনা করছি!"'
-                          : '"Wishing you a blissful year ahead filled with good health, joy, and peace."'}
+                          ? '“দেরিতে হলেও পরিবারের পক্ষ থেকে জন্মদিনের প্রাণঢালা শুভেচ্ছা, সুস্বাস্থ্য ও দীর্ঘায়ু কামনা করছি।”'
+                          : '“Wishing you a year illuminated by good health, quiet grace, abundant joy, and lasting peace.”'}
                       </p>
                     </div>
 
-                    {/* Bottom: Sender Name */}
-                    <div className="relative z-10 pb-0.5 flex flex-col items-center">
-                      <div className="w-14 h-px bg-amber-400/35 mx-auto mb-1"></div>
-                      <div className="text-xs sm:text-sm text-amber-200 font-semibold tracking-wide drop-shadow-xs font-serif">
-                        {senderName.trim() ? senderName.trim() : 'শুভাকাঙ্ক্ষী'}
+                    {/* Footer Signature Band */}
+                    <div className="relative z-10 px-3 pb-0.5 flex flex-col items-center">
+                      <div className="w-28 h-[1px] mb-1.5" style={{ background: 'linear-gradient(90deg, transparent, rgba(232,201,155,0.65), transparent)' }} />
+                      <span className="text-[6.5px] sm:text-[7.5px] uppercase tracking-[0.26em] text-[#9ADCE3]/85 font-semibold">
+                        With Warm Wishes
+                      </span>
+                      <div
+                        className="text-[12px] sm:text-[13.5px] text-[#F5E0BE] font-semibold tracking-wide mt-0.5"
+                        style={{ fontFamily: "'Playfair Display', Georgia, serif" }}
+                      >
+                        {senderName.trim() ? senderName.trim() : 'শুভাকাঙ্ক্ষী • পরিবারের সকলে'}
                       </div>
-                      <div className="text-[7.5px] sm:text-[8px] text-stone-300/80 font-mono tracking-wider mt-0.5 select-none">
-                        This app is developed and designed by Md omars
+                      <div className="text-[6.5px] sm:text-[7px] text-[#B8D7E4]/65 font-mono tracking-[0.12em] mt-1">
+                        Designed by Md. Omar Faruk • Family Room Archive
                       </div>
                     </div>
                   </div>
 
                   {/* Sender Name Input & Buttons */}
-                  <div className="w-full max-w-[310px] sm:max-w-[370px] md:max-w-[390px] mt-3">
-                    <label className="block text-[11px] font-semibold text-stone-700 mb-1 text-left flex items-center gap-1.5">
-                      <User className="w-3.5 h-3.5 text-amber-600" />
+                  <div className="w-full max-w-[320px] sm:max-w-[390px] md:max-w-[410px] mt-3.5">
+                    <label className="block text-[11px] font-semibold text-[#0F223A] mb-1 text-left flex items-center gap-1.5">
+                      <User className="w-3.5 h-3.5 text-[#0E7C86]" />
                       <span>কার্ডে আপনার নাম লিখুন (কাস্টমাইজেশন):</span>
                     </label>
                     <input 
@@ -771,14 +882,14 @@ export default function BirthdayModal({
                       value={senderName} 
                       onChange={(e) => setSenderName(e.target.value)}
                       placeholder="যেমন: মোঃ ওমর / শুভাকাঙ্ক্ষী..."
-                      className="w-full px-3 py-1.5 text-xs bg-white border border-stone-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-amber-500 text-stone-800 placeholder:text-stone-400 shadow-2xs font-medium"
+                      className="glass-input w-full px-3.5 py-2 text-xs rounded-xl focus:outline-none text-[#0F223A] placeholder:text-slate-400 font-medium"
                       maxLength={50}
                     />
                   </div>
 
                   {downloadSuccess && (
-                    <motion.div initial={{ opacity: 0, y: -5 }} animate={{ opacity: 1, y: 0 }} className="mt-2 text-xs font-semibold text-emerald-800 bg-emerald-100 border border-emerald-300 px-3 py-1.5 rounded-xl flex items-center gap-1.5">
-                      <Check className="w-3.5 h-3.5 text-emerald-600" />
+                    <motion.div initial={{ opacity: 0, y: -5 }} animate={{ opacity: 1, y: 0 }} className="mt-2 text-xs font-semibold text-[#0B5A62] bg-[#0E7C86]/12 border border-[#0E7C86]/30 px-3 py-1.5 rounded-xl flex items-center gap-1.5">
+                      <Check className="w-3.5 h-3.5 text-[#0E7C86]" />
                       <span>কার্ডটি সফলভাবে ডাউনলোড হয়েছে!</span>
                     </motion.div>
                   )}
@@ -790,9 +901,9 @@ export default function BirthdayModal({
                     </motion.div>
                   )}
 
-                  <div className="flex flex-wrap items-center justify-center gap-2 mt-3 w-full max-w-[310px] sm:max-w-[370px] md:max-w-[390px]">
-                    <label className="flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold bg-white hover:bg-stone-50 border border-stone-200 text-stone-800 cursor-pointer shadow-xs transition">
-                      <Upload className="w-3.5 h-3.5 text-amber-600" />
+                  <div className="flex flex-wrap items-center justify-center gap-2 mt-3 w-full max-w-[320px] sm:max-w-[390px] md:max-w-[410px]">
+                    <label className="glass-chip flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-semibold text-[#0F223A] cursor-pointer transition">
+                      <Upload className="w-3.5 h-3.5 text-[#0E7C86]" />
                       <span>{t('customPhotoOptional')}</span>
                       <input type="file" accept="image/*" onChange={handleCustomPhotoUpload} className="hidden" />
                     </label>
@@ -800,7 +911,7 @@ export default function BirthdayModal({
                     <button
                       onClick={downloadCardImage}
                       disabled={downloading}
-                      className="flex items-center gap-1.5 px-4 py-1.5 rounded-full text-xs font-bold bg-amber-400 hover:bg-amber-500 text-stone-900 shadow-sm transition transform active:scale-95 disabled:opacity-50 cursor-pointer"
+                      className="flex items-center gap-1.5 px-4 py-1.5 rounded-full text-xs font-bold bg-gradient-to-r from-[#F3DEC0] via-[#E2B880] to-[#F3DEC0] hover:brightness-105 text-[#0F223A] shadow-sm transition transform active:scale-95 disabled:opacity-50 cursor-pointer border border-[#C88A5B]/45"
                     >
                       <Download className="w-3.5 h-3.5" />
                       <span>{downloading ? t('downloading') : t('downloadCard')}</span>
@@ -808,9 +919,9 @@ export default function BirthdayModal({
 
                     <button
                       onClick={handleShare}
-                      className="flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold bg-[#1A3636] hover:bg-[#254d4d] text-white shadow-xs transition cursor-pointer"
+                      className="glass-dark-btn flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-semibold text-white transition cursor-pointer"
                     >
-                      {copied ? <Check className="w-3.5 h-3.5 text-emerald-400" /> : <Share2 className="w-3.5 h-3.5 text-amber-300" />}
+                      {copied ? <Check className="w-3.5 h-3.5 text-[#78D4DE]" /> : <Share2 className="w-3.5 h-3.5 text-[#F3DEC0]" />}
                       <span>{copied ? 'কপি হয়েছে' : t('shareCard')}</span>
                     </button>
                   </div>
@@ -875,10 +986,10 @@ export default function BirthdayModal({
                       <div
                         key={c.coupleKey}
                         onClick={() => handleSelectCouple(c)}
-                        className={`p-3 rounded-2xl border cursor-pointer transition-all flex items-center justify-between ${
+                        className={`p-3 rounded-2xl border cursor-pointer transition-all duration-300 flex items-center justify-between ${
                           isSelected 
-                            ? 'bg-[#1A3636] text-white border-amber-400/50 shadow-md ring-1 ring-amber-400/30' 
-                            : 'bg-white hover:bg-stone-50 text-stone-800 border-stone-200'
+                            ? 'glass-card-active text-white' 
+                            : 'glass-card hover:bg-white/80 text-stone-800'
                         }`}
                       >
                         <div className="flex items-center gap-2.5">
@@ -938,157 +1049,234 @@ export default function BirthdayModal({
             <div className="w-full md:w-7/12 flex flex-col items-center">
               {selectedCouple ? (
                 <div className="flex flex-col items-center w-full">
-                  {/* Romantic Love-Themed Wedding Anniversary Poster (1:1 Canvas) */}
-                  <div 
+                  {/* Unique Botanical Ivory & Emerald Wedding Anniversary Poster (Overflow-Proof) */}
+                  <div
                     ref={anniversaryCardRef}
-                    className="w-[320px] h-[320px] sm:w-[380px] sm:h-[380px] md:w-[400px] md:h-[400px] rounded-3xl p-4 sm:p-5 shadow-2xl relative flex flex-col justify-between overflow-hidden border-2 border-rose-300/60 select-none text-center"
+                    className="w-full max-w-[330px] sm:max-w-[395px] md:max-w-[415px] min-h-[455px] sm:min-h-[505px] box-border rounded-[26px] p-[10px] shadow-[0_26px_64px_rgba(12,38,32,0.42)] relative flex select-none text-center"
                     style={{
-                      background: 'radial-gradient(circle at 50% 25%, rgba(244, 63, 94, 0.35) 0%, transparent 65%), radial-gradient(circle at 85% 85%, rgba(217, 119, 6, 0.28) 0%, transparent 55%), linear-gradient(145deg, #1f030a 0%, #3d0718 45%, #180207 100%)',
+                      background: 'linear-gradient(150deg, #0B2D26 0%, #114036 52%, #08231D 100%)',
                     }}
                   >
-                    {/* Floating Romantic Bokeh Hearts in Background */}
-                    <div className="absolute top-6 left-8 text-rose-400/20 text-xl pointer-events-none select-none">💖</div>
-                    <div className="absolute top-12 right-12 text-rose-300/25 text-lg pointer-events-none select-none">💕</div>
-                    <div className="absolute bottom-16 left-6 text-amber-300/20 text-sm pointer-events-none select-none">✨</div>
-                    <div className="absolute bottom-12 right-8 text-rose-400/25 text-xl pointer-events-none select-none">💝</div>
+                    {/* Inner Cotton-Ivory Invitation Sheet */}
+                    <div
+                      className="w-full flex-1 rounded-[18px] relative flex flex-col justify-between overflow-hidden px-4 py-4 sm:px-6 sm:py-5"
+                      style={{
+                        background: `
+                          radial-gradient(circle at 50% 32%, rgba(255, 255, 255, 0.92) 0%, rgba(252, 245, 232, 0.85) 55%, rgba(242, 229, 206, 0.95) 100%)
+                        `,
+                        border: '1.5px solid #C8A15A',
+                      }}
+                    >
+                      {/* Delicate Inner Hairline Frame */}
+                      <div
+                        className="absolute inset-[8px] rounded-[12px] pointer-events-none"
+                        style={{ border: '1px solid rgba(197, 155, 67, 0.45)' }}
+                      />
 
-                    {/* Rose Gold Double Filigree Border */}
-                    <div className="absolute inset-2.5 rounded-2xl border border-rose-400/30 pointer-events-none" />
-                    <div className="absolute inset-3.5 rounded-2xl border border-dashed border-amber-300/25 pointer-events-none" />
+                      {/* Botanical Jasmine & Olive Sprigs SVG (Contained Safely Inside Corners) */}
+                      <svg
+                        className="absolute top-[6px] left-[6px] w-[72px] h-[72px] sm:w-[86px] sm:h-[86px] pointer-events-none opacity-80"
+                        viewBox="0 0 90 90"
+                        fill="none"
+                      >
+                        <path d="M6 80 C12 48, 36 18, 80 8" stroke="#1D5A4B" strokeWidth="1.2" strokeLinecap="round" />
+                        <path d="M22 46 C14 38, 12 26, 20 22 C26 28, 28 38, 22 46 Z" fill="#2B705E" fillOpacity="0.34" stroke="#1D5A4B" strokeWidth="0.7" />
+                        <path d="M38 28 C34 18, 40 10, 48 12 C48 20, 44 26, 38 28 Z" fill="#2B705E" fillOpacity="0.28" stroke="#1D5A4B" strokeWidth="0.7" />
+                        <path d="M30 40 C38 42, 46 38, 48 30 C40 30, 32 34, 30 40 Z" fill="#C8A15A" fillOpacity="0.38" stroke="#9B7532" strokeWidth="0.7" />
+                        <circle cx="18" cy="54" r="3" fill="#FFFDF8" stroke="#C8A15A" strokeWidth="1" />
+                        <circle cx="29" cy="30" r="2.2" fill="#9E2A47" fillOpacity="0.6" />
+                        <circle cx="56" cy="18" r="2.6" fill="#FFFDF8" stroke="#C8A15A" strokeWidth="0.9" />
+                      </svg>
 
-                    {/* Corner Heart Accents */}
-                    <div className="absolute top-3.5 left-3.5 text-rose-300/60 text-xs font-serif select-none pointer-events-none">❦</div>
-                    <div className="absolute top-3.5 right-3.5 text-rose-300/60 text-xs font-serif select-none pointer-events-none">❦</div>
-                    <div className="absolute bottom-3.5 left-3.5 text-rose-300/60 text-xs font-serif select-none pointer-events-none">❦</div>
-                    <div className="absolute bottom-3.5 right-3.5 text-rose-300/60 text-xs font-serif select-none pointer-events-none">❦</div>
+                      <svg
+                        className="absolute bottom-[6px] right-[6px] w-[72px] h-[72px] sm:w-[86px] sm:h-[86px] pointer-events-none opacity-80 rotate-180"
+                        viewBox="0 0 90 90"
+                        fill="none"
+                      >
+                        <path d="M6 80 C12 48, 36 18, 80 8" stroke="#1D5A4B" strokeWidth="1.2" strokeLinecap="round" />
+                        <path d="M22 46 C14 38, 12 26, 20 22 C26 28, 28 38, 22 46 Z" fill="#2B705E" fillOpacity="0.34" stroke="#1D5A4B" strokeWidth="0.7" />
+                        <path d="M38 28 C34 18, 40 10, 48 12 C48 20, 44 26, 38 28 Z" fill="#2B705E" fillOpacity="0.28" stroke="#1D5A4B" strokeWidth="0.7" />
+                        <path d="M30 40 C38 42, 46 38, 48 30 C40 30, 32 34, 30 40 Z" fill="#C8A15A" fillOpacity="0.38" stroke="#9B7532" strokeWidth="0.7" />
+                        <circle cx="18" cy="54" r="3" fill="#FFFDF8" stroke="#C8A15A" strokeWidth="1" />
+                        <circle cx="29" cy="30" r="2.2" fill="#9E2A47" fillOpacity="0.6" />
+                        <circle cx="56" cy="18" r="2.6" fill="#FFFDF8" stroke="#C8A15A" strokeWidth="0.9" />
+                      </svg>
 
-                    {/* Top Header */}
-                    <div className="relative z-20 flex items-start justify-between w-full pt-0.5 px-1">
-                      <div className="text-left max-w-[68%]">
-                        <div className="flex items-center gap-1.5">
-                          <span className="text-rose-400 text-xs">❤</span>
-                          <h4 
-                            className="font-serif font-extrabold text-[12px] sm:text-[14px] text-transparent bg-clip-text bg-gradient-to-r from-amber-200 via-rose-200 to-amber-300 tracking-wider uppercase leading-tight drop-shadow-sm"
-                            style={{ fontFamily: "'Playfair Display', serif" }}
+                      {/* 1. Header Bar */}
+                      <div className="relative z-10 flex items-center justify-between gap-2 w-full px-1 pt-1">
+                        {/* Subtle Monogram Emblem */}
+                        <div
+                          className="w-8 h-8 sm:w-9 sm:h-9 rounded-full flex items-center justify-center shrink-0"
+                          style={{
+                            border: '1px solid #C59B43',
+                            background: 'rgba(13, 51, 43, 0.06)',
+                          }}
+                        >
+                          <svg className="w-5 h-5" viewBox="0 0 28 20" fill="none">
+                            <circle cx="10.5" cy="10" r="5.5" stroke="#0D332B" strokeWidth="1.4" />
+                            <circle cx="17.5" cy="10" r="5.5" stroke="#B68934" strokeWidth="1.4" />
+                          </svg>
+                        </div>
+
+                        <div className="flex-1 min-w-0 px-1 text-center">
+                          <p className="text-[7px] sm:text-[8px] font-semibold tracking-[0.26em] uppercase text-[#8A6A2C]">
+                            With Gratitude &amp; Love
+                          </p>
+                          <h4
+                            className="font-serif font-bold text-[12px] sm:text-[14px] tracking-[0.08em] uppercase text-[#0D332B] leading-tight"
+                            style={{ fontFamily: "'Playfair Display', Georgia, serif" }}
                           >
-                            Happy Wedding Anniversary
+                            Wedding Anniversary
                           </h4>
                         </div>
-                        <p className="text-[8px] sm:text-[9px] text-rose-200/80 font-mono tracking-wider mt-0.5">
-                          চিরন্তন ভালোবাসার পবিত্র বন্ধন • familyroom1
+
+                        <div
+                          className="bg-white p-[3px] rounded-lg shadow-sm shrink-0"
+                          style={{ border: '1px solid rgba(197, 155, 67, 0.65)' }}
+                        >
+                          <QRCodeSVG
+                            value="https://familyroom1.vercel.app/"
+                            size={28}
+                            level="H"
+                            fgColor="#0D332B"
+                            bgColor="#FFFFFF"
+                          />
+                        </div>
+                      </div>
+
+                      {/* 2. Cathedral Double-Arch Dual Portrait Pavilion */}
+                      <div className="relative z-10 flex flex-col items-center justify-center my-3 sm:my-4">
+                        <div className="text-[11px] sm:text-[12px] font-serif font-bold text-[#9E2A47] tracking-wide mb-2">
+                          {selectedCouple.milestoneText}
+                        </div>
+
+                        <div
+                          className="relative px-3.5 pt-3.5 pb-4 rounded-t-[90px] rounded-b-[20px] flex items-center justify-center gap-2.5 sm:gap-3.5 shadow-[0_14px_30px_rgba(13,51,43,0.18)]"
+                          style={{
+                            background: 'linear-gradient(165deg, #0E3B31 0%, #165144 60%, #0C2F27 100%)',
+                            border: '1.5px solid #D4B06A',
+                          }}
+                        >
+                          {/* Primary Member Arched Portrait */}
+                          <div
+                            className="w-[88px] h-[108px] sm:w-[106px] sm:h-[128px] rounded-t-full rounded-b-xl p-[2.5px] shrink-0"
+                            style={{
+                              background: 'linear-gradient(160deg, #F6E4BE 0%, #C59B43 60%, #E7CE99 100%)',
+                            }}
+                          >
+                            <div className="w-full h-full rounded-t-full rounded-b-[9px] overflow-hidden bg-[#0A2620] flex items-center justify-center">
+                              {selectedCouple.primaryMember.photoUrl ? (
+                                <img
+                                  src={selectedCouple.primaryMember.photoUrl}
+                                  alt={selectedCouple.primaryMember.name}
+                                  crossOrigin="anonymous"
+                                  className="w-full h-full object-cover"
+                                />
+                              ) : (
+                                <div className="w-full h-full bg-gradient-to-b from-[#174A3E] to-[#0B2A23] flex items-center justify-center text-3xl font-serif font-bold text-[#F3DFB8]">
+                                  {selectedCouple.primaryMember.name.slice(0, 1)}
+                                </div>
+                              )}
+                            </div>
+                          </div>
+
+                          {/* Spouse Arched Portrait */}
+                          <div
+                            className="w-[88px] h-[108px] sm:w-[106px] sm:h-[128px] rounded-t-full rounded-b-xl p-[2.5px] shrink-0"
+                            style={{
+                              background: 'linear-gradient(160deg, #E7CE99 0%, #C59B43 55%, #F6E4BE 100%)',
+                            }}
+                          >
+                            <div className="w-full h-full rounded-t-full rounded-b-[9px] overflow-hidden bg-[#0A2620] flex items-center justify-center">
+                              {(customPhoto || selectedCouple.spouseMember?.photoUrl) ? (
+                                <img
+                                  src={customPhoto || selectedCouple.spouseMember?.photoUrl}
+                                  alt={selectedCouple.spouseMember?.name || ''}
+                                  crossOrigin="anonymous"
+                                  className="w-full h-full object-cover"
+                                />
+                              ) : (
+                                <div className="w-full h-full bg-gradient-to-b from-[#174A3E] to-[#0B2A23] flex items-center justify-center text-3xl font-serif font-bold text-[#F3DFB8]">
+                                  {selectedCouple.spouseMember?.name ? selectedCouple.spouseMember.name.slice(0, 1) : '&'}
+                                </div>
+                              )}
+                            </div>
+                          </div>
+
+                          {/* Crimson Wax Seal Crest at Bottom Center Junction */}
+                          <div
+                            className="absolute -bottom-3.5 left-1/2 -translate-x-1/2 w-8 h-8 sm:w-9 sm:h-9 rounded-full flex items-center justify-center shadow-lg"
+                            style={{
+                              background: 'radial-gradient(circle at 35% 30%, #C23C5E 0%, #9E2A47 62%, #6B172C 100%)',
+                              border: '2px solid #F6E4BE',
+                            }}
+                          >
+                            <svg className="w-4 h-4" viewBox="0 0 24 24" fill="none">
+                              <path
+                                d="M12 20s-6.5-4.1-8.6-7.8C1.7 9.1 3.3 5.8 6.9 5.8c1.9 0 3.4 1.1 5.1 2.7 1.7-1.6 3.2-2.7 5.1-2.7 3.6 0 5.2 3.3 3.5 6.4C18.5 15.9 12 20 12 20z"
+                                fill="#FFF5E6"
+                              />
+                            </svg>
+                          </div>
+                        </div>
+                      </div>
+
+                      {/* 3. Couple Names, Date & Blessing (Strictly Wrapped & Contained) */}
+                      <div className="relative z-10 w-full px-1 sm:px-2 mt-2 flex flex-col items-center">
+                        <div className="w-full text-center break-words">
+                          <h4
+                            className="text-[14px] sm:text-[17px] font-serif font-bold text-[#0D332B] leading-snug break-words"
+                            style={{ textWrap: 'balance' } as React.CSSProperties}
+                          >
+                            {selectedCouple.primaryMember.name}
+                          </h4>
+                          <div
+                            className="text-[13px] sm:text-[15px] italic font-serif text-[#B68934] leading-none my-0.5"
+                            style={{ fontFamily: "'Playfair Display', Georgia, serif" }}
+                          >
+                            &amp;
+                          </div>
+                          <h4
+                            className="text-[14px] sm:text-[17px] font-serif font-bold text-[#0D332B] leading-snug break-words"
+                            style={{ textWrap: 'balance' } as React.CSSProperties}
+                          >
+                            {selectedCouple.spouseMember?.name || 'স্ত্রী/স্বামী'}
+                          </h4>
+                        </div>
+
+                        <div className="flex items-center justify-center gap-2 w-full max-w-[230px] my-2">
+                          <span className="flex-1 h-[1px] bg-[#C59B43]/55" />
+                          <span className="text-[9px] sm:text-[10px] font-mono text-[#7D5B22] font-semibold whitespace-nowrap">
+                            {selectedCouple.marriageDateStr}
+                          </span>
+                          <span className="flex-1 h-[1px] bg-[#C59B43]/55" />
+                        </div>
+
+                        <p className="text-[10px] sm:text-[11px] text-[#2F463F] leading-relaxed max-w-[265px] sm:max-w-[300px] mx-auto break-words">
+                          “আল্লাহ তায়ালা আপনাদের দাম্পত্য জীবনকে আজীবন ভালোবাসা, শান্তি ও অফুরন্ত বরকতে ভরিয়ে রাখুন।”
                         </p>
                       </div>
 
-                      <div className="bg-white/95 p-1 rounded-xl shadow-md border border-rose-300/70 shrink-0">
-                        <QRCodeSVG 
-                          value="https://familyroom1.vercel.app/" 
-                          size={32} 
-                          level="H"
-                          fgColor="#3D0718"
-                          bgColor="#FFFFFF"
-                        />
-                      </div>
-                    </div>
-
-                    {/* Center: Paired Romantic Portraits & Names */}
-                    <div className="relative z-10 flex flex-col items-center justify-center my-auto px-2">
-                      
-                      {/* Romantic Ribbon Badge */}
-                      <div className="inline-flex items-center gap-1.5 px-3 py-0.5 rounded-full bg-gradient-to-r from-rose-600/80 via-amber-500/80 to-rose-600/80 border border-amber-300/60 shadow-md text-white font-bold text-[9.5px] sm:text-[10.5px] mb-2 tracking-wide">
-                        <span>✦</span>
-                        <span>{selectedCouple.milestoneText}</span>
-                        <span>✦</span>
-                      </div>
-
-                      {/* Couple Avatars with Intertwined Heart / Ring Motif */}
-                      <div className="relative flex items-center justify-center gap-2 sm:gap-3.5 mb-1.5">
-                        {/* Husband Frame */}
-                        <div className="relative w-18 h-18 sm:w-22 sm:h-22 rounded-full p-0.5 bg-gradient-to-tr from-amber-400 via-rose-400 to-amber-200 shadow-xl">
-                          <div className="w-full h-full rounded-full overflow-hidden bg-stone-900 border-2 border-stone-950 flex items-center justify-center">
-                            {selectedCouple.primaryMember.photoUrl ? (
-                              <img 
-                                src={selectedCouple.primaryMember.photoUrl} 
-                                alt={selectedCouple.primaryMember.name}
-                                crossOrigin="anonymous" 
-                                className="w-full h-full object-cover" 
-                              />
-                            ) : (
-                              <div className="w-full h-full bg-[#3d0718] flex items-center justify-center text-xl font-serif font-bold text-amber-200">
-                                {selectedCouple.primaryMember.name.slice(0, 1)}
-                              </div>
-                            )}
-                          </div>
+                      {/* 4. Signature Footer */}
+                      <div className="relative z-10 w-full px-2 pt-3 mt-2 flex flex-col items-center">
+                        <div className="w-24 h-[1px] bg-gradient-to-r from-transparent via-[#C59B43]/70 to-transparent mb-1.5" />
+                        <span className="text-[7px] sm:text-[8px] uppercase tracking-[0.22em] text-[#8A6A2C] font-semibold">
+                          With Prayers &amp; Blessings
+                        </span>
+                        <div className="text-[11.5px] sm:text-[13px] font-serif font-bold text-[#0D332B] leading-snug mt-0.5 break-words max-w-full">
+                          {senderName.trim() ? senderName.trim() : 'শুভকামনায়: পরিবারের সকলে'}
                         </div>
-
-                        {/* Central Pulsing Ruby Love Heart */}
-                        <div className="relative flex items-center justify-center z-20">
-                          <div className="w-8 h-8 sm:w-9 sm:h-9 rounded-full bg-gradient-to-tr from-rose-600 via-red-500 to-rose-700 text-white flex items-center justify-center shadow-[0_0_12px_rgba(244,63,94,0.7)] text-sm sm:text-base border border-amber-300/70">
-                            ❤️
-                          </div>
-                          {/* Mini intertwined rings badge */}
-                          <span className="absolute -bottom-2 text-[10px] filter drop-shadow-sm">💍</span>
+                        <div className="text-[6.5px] sm:text-[7.5px] text-[#5C6F69] font-mono tracking-[0.06em] mt-1">
+                          Md. Omar Faruk · Family Room Archive
                         </div>
-
-                        {/* Wife Frame */}
-                        <div className="relative w-18 h-18 sm:w-22 sm:h-22 rounded-full p-0.5 bg-gradient-to-tr from-rose-400 via-amber-400 to-rose-200 shadow-xl">
-                          <div className="w-full h-full rounded-full overflow-hidden bg-stone-900 border-2 border-stone-950 flex items-center justify-center">
-                            {(customPhoto || selectedCouple.spouseMember?.photoUrl) ? (
-                              <img 
-                                src={customPhoto || selectedCouple.spouseMember?.photoUrl} 
-                                alt={selectedCouple.spouseMember?.name || ''}
-                                crossOrigin="anonymous" 
-                                className="w-full h-full object-cover" 
-                              />
-                            ) : (
-                              <div className="w-full h-full bg-[#3d0718] flex items-center justify-center text-xl font-serif font-bold text-rose-200">
-                                {selectedCouple.spouseMember?.name ? selectedCouple.spouseMember.name.slice(0, 1) : '❤'}
-                              </div>
-                            )}
-                          </div>
-                        </div>
-                      </div>
-
-                      {/* Couple Names Joined by Love */}
-                      <h4 
-                        className="text-base sm:text-lg font-serif font-extrabold text-transparent bg-clip-text bg-gradient-to-r from-amber-200 via-rose-100 to-amber-200 tracking-wide mt-1 drop-shadow-sm"
-                        style={{ fontFamily: "'Playfair Display', serif" }}
-                      >
-                        {selectedCouple.primaryMember.name} <span className="text-rose-400 text-sm">❤</span> {selectedCouple.spouseMember?.name || 'স্ত্রী'}
-                      </h4>
-
-                      {/* Marriage Date */}
-                      <p className="text-[9px] sm:text-[10px] text-amber-200/90 font-mono tracking-wide mt-0.5">
-                        বিবাহের তারিখ: {selectedCouple.marriageDateStr}
-                      </p>
-
-                      {/* Heartfelt Romantic Blessing */}
-                      <p 
-                        className="text-[10px] sm:text-[11px] text-rose-100/90 italic mt-1.5 max-w-xs leading-relaxed px-1 font-serif"
-                        style={{ fontFamily: "'Playfair Display', Georgia, serif" }}
-                      >
-                        "আল্লাহ তায়ালা আপনাদের দাম্পত্য জীবনকে আজীবন অবিচ্ছেদ্য ভালোবাসা, পরম সুখ, শ্রদ্ধা ও অফুরন্ত শান্তিতে পরিপূর্ণ রাখুন।"
-                      </p>
-                    </div>
-
-                    {/* Bottom: Sender Name & Developer Credit */}
-                    <div className="relative z-10 pb-0.5 flex flex-col items-center">
-                      <div className="w-16 h-px bg-gradient-to-r from-transparent via-rose-300/40 to-transparent mx-auto mb-1"></div>
-                      <div 
-                        className="text-xs sm:text-sm text-amber-200 font-semibold tracking-wide drop-shadow-xs font-serif"
-                        style={{ fontFamily: "'Playfair Display', serif" }}
-                      >
-                        {senderName.trim() ? senderName.trim() : 'শুভকামনায়: পরিবারের সকলে'}
-                      </div>
-                      <div className="text-[7.5px] sm:text-[8px] text-rose-200/70 font-mono tracking-wider mt-0.5 select-none">
-                        This app is developed and designed by Md omars
                       </div>
                     </div>
                   </div>
 
                   {/* Sender Name Input & Buttons */}
-                  <div className="w-full max-w-[310px] sm:max-w-[370px] md:max-w-[390px] mt-3">
-                    <label className="block text-[11px] font-semibold text-stone-700 mb-1 text-left flex items-center gap-1.5">
-                      <User className="w-3.5 h-3.5 text-amber-600" />
+                  <div className="w-full max-w-[320px] sm:max-w-[390px] md:max-w-[410px] mt-3.5">
+                    <label className="block text-[11px] font-semibold text-[#0F223A] mb-1 text-left flex items-center gap-1.5">
+                      <User className="w-3.5 h-3.5 text-[#0E7C86]" />
                       <span>কার্ডে আপনার নাম লিখুন (কাস্টমাইজেশন):</span>
                     </label>
                     <input 
@@ -1096,14 +1284,14 @@ export default function BirthdayModal({
                       value={senderName} 
                       onChange={(e) => setSenderName(e.target.value)}
                       placeholder="যেমন: মোঃ ওমর / পরিবারের সকলে..."
-                      className="w-full px-3 py-1.5 text-xs bg-white border border-stone-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-amber-500 text-stone-800 placeholder:text-stone-400 shadow-2xs font-medium"
+                      className="glass-input w-full px-3.5 py-2 text-xs rounded-xl focus:outline-none text-[#0F223A] placeholder:text-slate-400 font-medium"
                       maxLength={50}
                     />
                   </div>
 
                   {downloadSuccess && (
-                    <motion.div initial={{ opacity: 0, y: -5 }} animate={{ opacity: 1, y: 0 }} className="mt-2 text-xs font-semibold text-emerald-800 bg-emerald-100 border border-emerald-300 px-3 py-1.5 rounded-xl flex items-center gap-1.5">
-                      <Check className="w-3.5 h-3.5 text-emerald-600" />
+                    <motion.div initial={{ opacity: 0, y: -5 }} animate={{ opacity: 1, y: 0 }} className="mt-2 text-xs font-semibold text-[#0B5A62] bg-[#0E7C86]/12 border border-[#0E7C86]/30 px-3 py-1.5 rounded-xl flex items-center gap-1.5">
+                      <Check className="w-3.5 h-3.5 text-[#0E7C86]" />
                       <span>বিবাহবার্ষিকী কার্ডটি সফলভাবে ডাউনলোড হয়েছে!</span>
                     </motion.div>
                   )}
@@ -1115,9 +1303,9 @@ export default function BirthdayModal({
                     </motion.div>
                   )}
 
-                  <div className="flex flex-wrap items-center justify-center gap-2 mt-3 w-full max-w-[310px] sm:max-w-[370px] md:max-w-[390px]">
-                    <label className="flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold bg-white hover:bg-stone-50 border border-stone-200 text-stone-800 cursor-pointer shadow-xs transition">
-                      <Upload className="w-3.5 h-3.5 text-amber-600" />
+                  <div className="flex flex-wrap items-center justify-center gap-2 mt-3 w-full max-w-[320px] sm:max-w-[390px] md:max-w-[410px]">
+                    <label className="glass-chip flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-semibold text-[#0F223A] cursor-pointer transition">
+                      <Upload className="w-3.5 h-3.5 text-[#0E7C86]" />
                       <span>কাস্টম ছবি</span>
                       <input type="file" accept="image/*" onChange={handleCustomPhotoUpload} className="hidden" />
                     </label>
@@ -1125,7 +1313,7 @@ export default function BirthdayModal({
                     <button
                       onClick={downloadCardImage}
                       disabled={downloading}
-                      className="flex items-center gap-1.5 px-4 py-1.5 rounded-full text-xs font-bold bg-amber-400 hover:bg-amber-500 text-stone-900 shadow-sm transition transform active:scale-95 disabled:opacity-50 cursor-pointer"
+                      className="flex items-center gap-1.5 px-4 py-1.5 rounded-full text-xs font-bold bg-gradient-to-r from-[#F3DEC0] via-[#E2B880] to-[#F3DEC0] hover:brightness-105 text-[#0F223A] shadow-sm transition transform active:scale-95 disabled:opacity-50 cursor-pointer border border-[#C88A5B]/45"
                     >
                       <Download className="w-3.5 h-3.5" />
                       <span>{downloading ? 'ডাউনলোড হচ্ছে...' : 'কার্ড ডাউনলোড'}</span>
@@ -1133,9 +1321,9 @@ export default function BirthdayModal({
 
                     <button
                       onClick={handleShare}
-                      className="flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold bg-[#1A3636] hover:bg-[#254d4d] text-white shadow-xs transition cursor-pointer"
+                      className="glass-dark-btn flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-semibold text-white transition cursor-pointer"
                     >
-                      {copied ? <Check className="w-3.5 h-3.5 text-emerald-400" /> : <Share2 className="w-3.5 h-3.5 text-amber-300" />}
+                      {copied ? <Check className="w-3.5 h-3.5 text-[#78D4DE]" /> : <Share2 className="w-3.5 h-3.5 text-[#F3DEC0]" />}
                       <span>{copied ? 'কপি হয়েছে' : 'শেয়ার'}</span>
                     </button>
                   </div>
