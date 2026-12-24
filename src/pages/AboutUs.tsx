@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
-import { doc, onSnapshot, setDoc, deleteDoc } from 'firebase/firestore';
+import { doc, getDoc, setDoc, deleteDoc } from 'firebase/firestore';
 import { db } from '../firebase';
+import { isQuotaError, notifyQuotaExceeded } from '../utils/membersCache';
 import { DeveloperProfile } from '../types';
 import { useAuth } from '../AuthContext';
 import { motion, AnimatePresence } from 'framer-motion';
@@ -83,26 +84,46 @@ export default function AboutUs() {
   }, [message]);
 
   useEffect(() => {
-    const unsub = onSnapshot(
-      doc(db, 'developer_profile', 'main'),
-      (snap) => {
+    let active = true;
+    const TS_KEY = 'developer_profile_cache_ts';
+    const TTL_MS = 30 * 60 * 1000;
+    try {
+      const hasCache = Boolean(localStorage.getItem('developer_profile_cache'));
+      const ts = Number(localStorage.getItem(TS_KEY) || 0);
+      if (hasCache && ts > 0 && Date.now() - ts < TTL_MS) {
+        return () => { active = false; };
+      }
+    } catch {
+      // ignore
+    }
+
+    getDoc(doc(db, 'developer_profile', 'main'))
+      .then((snap) => {
+        if (!active) return;
         if (snap.exists()) {
           const merged = mergeProfile(snap.data() as DeveloperProfile);
           setDeveloperProfile(merged);
           try {
             localStorage.setItem('developer_profile_cache', JSON.stringify(merged));
+            localStorage.setItem(TS_KEY, String(Date.now()));
           } catch {
             // ignore storage errors
           }
         } else {
           setDeveloperProfile(DEFAULT_DEV_PROFILE);
+          try {
+            localStorage.setItem(TS_KEY, String(Date.now()));
+          } catch {}
         }
-      },
-      (err) => {
+      })
+      .catch((err) => {
+        if (isQuotaError(err)) notifyQuotaExceeded();
         console.warn('Could not load developer profile from Firestore, using cached/default:', err);
-      }
-    );
-    return () => unsub();
+      });
+
+    return () => {
+      active = false;
+    };
   }, []);
 
   const openEditor = (tab: 'basic' | 'contact' | 'highlights' = 'basic') => {
@@ -212,6 +233,7 @@ export default function AboutUs() {
       setDeveloperProfile(dataToSave);
       try {
         localStorage.setItem('developer_profile_cache', JSON.stringify(dataToSave));
+        localStorage.setItem('developer_profile_cache_ts', String(Date.now()));
       } catch {
         // ignore storage errors
       }
@@ -231,6 +253,7 @@ export default function AboutUs() {
       setDeveloperProfile(DEFAULT_DEV_PROFILE);
       try {
         localStorage.removeItem('developer_profile_cache');
+        localStorage.removeItem('developer_profile_cache_ts');
       } catch {
         // ignore storage errors
       }

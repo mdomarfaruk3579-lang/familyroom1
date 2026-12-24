@@ -1,7 +1,8 @@
 import React, { useEffect, useState, useRef } from 'react';
-import { collection, onSnapshot, doc, setDoc, deleteDoc, query, orderBy } from 'firebase/firestore';
+import { collection, doc, setDoc, deleteDoc } from 'firebase/firestore';
 import { db } from '../firebase';
 import { Member, TimelineItem } from '../types';
+import { fetchMembersOnce, isQuotaError, notifyQuotaExceeded, readMembersCache, writeMembersCache } from '../utils/membersCache';
 import { useAuth } from '../AuthContext';
 import { useLanguage } from '../LanguageContext';
 import { Plus, Edit2, Trash2, Image as ImageIcon, Save, X, ArrowUp, ArrowDown, Phone, Mail, Globe, Sparkles, Bold, Italic, Type, Calendar, HelpCircle, Search, Heart } from 'lucide-react';
@@ -45,44 +46,24 @@ export default function Admin() {
 
   useEffect(() => {
     if (!isAdmin) return;
-    
-    // Initial cache load
-    try {
-      const cached = localStorage.getItem('family_members_cache');
-      if (cached) {
-        const parsed = JSON.parse(cached);
-        if (Array.isArray(parsed) && parsed.length > 0) {
-          setMembers(parsed);
-          setLoading(false);
-        }
-      }
-    } catch {}
+    let active = true;
 
-    const q = query(collection(db, 'members'), orderBy('order', 'asc'));
-    const unsubscribe = onSnapshot(
-      q,
-      (snapshot) => {
-        if (!snapshot.empty) {
-          const data = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Member));
-          setMembers(data);
-          try {
-            localStorage.setItem('family_members_cache', JSON.stringify(data));
-          } catch {}
-        }
-        setLoading(false);
-      },
-      () => {
-        // Quota or offline fallback
-        try {
-          const cached = localStorage.getItem('family_members_cache');
-          if (cached) {
-            setMembers(JSON.parse(cached));
-          }
-        } catch {}
-        setLoading(false);
+    const cached = readMembersCache();
+    if (cached && cached.length > 0) {
+      setMembers(cached);
+      setLoading(false);
+    }
+
+    fetchMembersOnce({ maxDocs: 250 }).then((data) => {
+      if (!active) return;
+      if (data.length > 0) {
+        setMembers(data);
       }
-    );
-    return () => unsubscribe();
+      setLoading(false);
+    });
+    return () => {
+      active = false;
+    };
   }, [isAdmin]);
 
   useEffect(() => {
@@ -197,9 +178,20 @@ export default function Admin() {
       dataToSave.spouseId = memberData.spouseId || null;
 
       await setDoc(memberRef, dataToSave, { merge: true });
+      const savedMember = { id: memberRef.id, ...dataToSave } as Member;
+      setMembers((prev) => {
+        const exists = prev.some((m) => m.id === savedMember.id);
+        const next = exists
+          ? prev.map((m) => (m.id === savedMember.id ? { ...m, ...savedMember } : m))
+          : [...prev, savedMember];
+        next.sort((a, b) => (a.order ?? 0) - (b.order ?? 0));
+        writeMembersCache(next);
+        return next;
+      });
       setEditingMember(null);
       setMessage({ text: lang === 'en' ? 'Member saved successfully!' : 'সদস্যের তথ্য সফলভাবে সংরক্ষিত হয়েছে!', type: 'success' });
     } catch (error: any) {
+      if (isQuotaError(error)) notifyQuotaExceeded();
       console.error("Error saving member:", error);
       setMessage({ text: `Error: ${error.message}`, type: 'error' });
     } finally {
@@ -210,9 +202,15 @@ export default function Admin() {
   const handleDelete = async (id: string) => {
     try {
       await deleteDoc(doc(db, 'members', id));
+      setMembers((prev) => {
+        const next = prev.filter((m) => m.id !== id);
+        writeMembersCache(next);
+        return next;
+      });
       setDeleteConfirmId(null);
       setMessage({ text: lang === 'en' ? 'Member deleted successfully!' : 'সদস্য মুছে ফেলা হয়েছে!', type: 'success' });
     } catch (error) {
+      if (isQuotaError(error)) notifyQuotaExceeded();
       console.error("Error deleting member:", error);
       setMessage({ text: 'Error deleting member', type: 'error' });
     }
@@ -295,7 +293,17 @@ export default function Admin() {
     try {
       await setDoc(doc(db, 'members', currentMember.id), { order: targetMember.order }, { merge: true });
       await setDoc(doc(db, 'members', targetMember.id), { order: currentMember.order }, { merge: true });
+      setMembers((prev) => {
+        const next = prev.map((m) => {
+          if (m.id === currentMember.id) return { ...m, order: targetMember.order };
+          if (m.id === targetMember.id) return { ...m, order: currentMember.order };
+          return m;
+        }).sort((a, b) => (a.order ?? 0) - (b.order ?? 0));
+        writeMembersCache(next);
+        return next;
+      });
     } catch (error) {
+      if (isQuotaError(error)) notifyQuotaExceeded();
       console.error("Error moving member:", error);
     }
   };

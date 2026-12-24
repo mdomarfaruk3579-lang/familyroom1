@@ -31,6 +31,14 @@ import {
 } from 'lucide-react';
 import { CARD_SIZE_PRESETS } from '../constants/categories';
 import { STARTER_TEMPLATES } from '../constants/templates';
+import {
+  BENGALI_FONTS,
+  ENGLISH_FONTS,
+  STUDIO_SHAPES,
+  STUDIO_TEXTURES,
+  StudioShapeOption,
+  loadStudioFonts,
+} from '../constants/studioAssets';
 import { buildCardDataFromTemplate } from '../services/invitationStore';
 import {
   CardDesignData,
@@ -55,15 +63,6 @@ interface CardDesignerViewProps {
 
 type LeftTool = 'templates' | 'text' | 'shapes' | 'background' | 'layers';
 
-const FONT_OPTIONS = [
-  { label: 'Playfair Display + বাংলা', value: "'Playfair Display', 'Noto Serif Bengali', serif" },
-  { label: 'Cormorant Garamond + বাংলা', value: "'Cormorant Garamond', 'Noto Serif Bengali', serif" },
-  { label: 'Noto Serif Bengali', value: "'Noto Serif Bengali', serif" },
-  { label: 'Hind Siliguri', value: "'Hind Siliguri', sans-serif" },
-  { label: 'Cinzel + বাংলা', value: "'Cinzel', 'Noto Serif Bengali', serif" },
-  { label: 'Plus Jakarta Sans', value: "'Plus Jakarta Sans', 'Hind Siliguri', sans-serif" },
-];
-
 const BG_SWATCHES = [
   '#FFFFFF', '#FBF7F0', '#F5EFE6', '#F4F1EC', '#FEF3C7', '#ECFDF5',
   '#F0F9FF', '#FDF2F8', '#0F172A', '#0B3A3D', '#1E3A5F', '#7C1D24',
@@ -77,18 +76,15 @@ const BG_GRADIENTS = [
   { label: 'Crimson Gold', css: 'linear-gradient(155deg, #881337 0%, #4C0519 100%)' },
   { label: 'Sage Mist', css: 'linear-gradient(155deg, #F0FDF4 0%, #DCFCE7 100%)' },
   { label: 'Slate Dusk', css: 'linear-gradient(155deg, #1E293B 0%, #0F172A 100%)' },
+  { label: 'Sunset Peach', css: 'linear-gradient(155deg, #FFEDD5 0%, #FECDD3 100%)' },
+  { label: 'Midnight Plum', css: 'linear-gradient(155deg, #3B0764 0%, #0F172A 100%)' },
 ];
 
-const SHAPE_LIST: { kind: CardShapeKind; labelBn: string; labelEn: string }[] = [
-  { kind: 'arch-frame', labelBn: 'আর্চ ফ্রেম', labelEn: 'Arch Frame' },
-  { kind: 'rect-frame', labelBn: 'বর্ডার ফ্রেম', labelEn: 'Border Frame' },
-  { kind: 'oval-frame', labelBn: 'ওভাল ফ্রেম', labelEn: 'Oval Frame' },
-  { kind: 'diamond-frame', labelBn: 'ডায়মন্ড ফ্রেম', labelEn: 'Diamond Frame' },
-  { kind: 'alpona-rosette', labelBn: 'আলপনা মোটিফ', labelEn: 'Alpona Motif' },
-  { kind: 'crescent', labelBn: 'চাঁদ ও তারা', labelEn: 'Crescent' },
-  { kind: 'divider', labelBn: 'ডিভাইডার লাইন', labelEn: 'Divider Line' },
-  { kind: 'circle', labelBn: 'বৃত্ত', labelEn: 'Circle' },
-  { kind: 'star', labelBn: 'তারা', labelEn: 'Star' },
+const TEXT_SHADOW_PRESETS = [
+  { labelBn: 'নেই', labelEn: 'None', value: 'none' },
+  { labelBn: 'সফট', labelEn: 'Soft', value: '0 2px 8px rgba(15,23,42,0.28)' },
+  { labelBn: 'গোল্ড গ্লো', labelEn: 'Gold', value: '0 2px 12px rgba(212,175,55,0.55)' },
+  { labelBn: 'শার্প', labelEn: 'Deep', value: '0 4px 14px rgba(0,0,0,0.55)' },
 ];
 
 function makeElementId(): string {
@@ -121,13 +117,19 @@ export const CardDesignerView: React.FC<CardDesignerViewProps> = ({
   const [historyIndex, setHistoryIndex] = useState(0);
 
   const [leftTool, setLeftTool] = useState<LeftTool>('text');
+  const [shapeFilter, setShapeFilter] = useState<'all' | StudioShapeOption['category']>('all');
+  const [fontTab, setFontTab] = useState<'bn' | 'en'>(isBn ? 'bn' : 'en');
   const [selectedId, setSelectedId] = useState<string | null>(initialCard.elements[2]?.id || initialCard.elements[0]?.id || null);
-  const [zoom, setZoom] = useState(0.95);
+  const [zoom, setZoom] = useState(typeof window !== 'undefined' && window.innerWidth < 640 ? 0.72 : 0.95);
   const [showGrid, setShowGrid] = useState(false);
   const [showPreview, setShowPreview] = useState(false);
   const [showExportMenu, setShowExportMenu] = useState(false);
   const [isExporting, setIsExporting] = useState(false);
   const [savedFlag, setSavedFlag] = useState(false);
+
+  React.useEffect(() => {
+    loadStudioFonts();
+  }, []);
 
   const dragRef = useRef<{
     id: string;
@@ -255,21 +257,27 @@ export const CardDesignerView: React.FC<CardDesignerViewProps> = ({
     setSelectedId(el.id);
   };
 
-  const addShapeElement = (kind: CardShapeKind, label: string) => {
-    const isFrame = kind === 'arch-frame' || kind === 'rect-frame' || kind === 'oval-frame' || kind === 'diamond-frame';
+  const addShapeElement = (opt: StudioShapeOption) => {
+    const isFrame = opt.category === 'frames';
+    const isFilledAccent =
+      opt.category === 'love' ||
+      opt.category === 'celebration' ||
+      ['alpona-rosette', 'crescent', 'mosque-dome', 'lotus', 'leaf-sprig', 'butterfly', 'corner-flourish', 'divider-heart'].includes(opt.kind);
     const el: CardElement = {
       id: makeElementId(),
       type: 'shape',
-      label,
-      shapeKind: kind,
+      label: isBn ? opt.labelBn : opt.labelEn,
+      shapeKind: opt.kind,
       x: 50,
-      y: isFrame ? 50 : kind === 'divider' ? 58 : 24,
-      width: isFrame ? 86 : kind === 'divider' ? 32 : 20,
-      height: isFrame ? 88 : kind === 'divider' ? 3 : 16,
+      y: isFrame ? 50 : opt.category === 'dividers' ? 58 : 26,
+      width: opt.defaultW,
+      height: opt.defaultH,
       rotation: 0,
-      opacity: isFrame ? 0.72 : 0.9,
-      strokeColor: '#0F766E',
-      fillColor: kind === 'crescent' || kind === 'alpona-rosette' || kind === 'star' ? '#C59A45' : 'none',
+      opacity: isFrame ? 0.78 : 0.94,
+      strokeColor: isDarkHex(cardData.backgroundColor) ? '#E8C99B' : '#0F766E',
+      fillColor: isFilledAccent && opt.kind !== 'heart-outline' && opt.kind !== 'ring-pair' && opt.kind !== 'infinity-love'
+        ? (opt.category === 'love' ? '#C23C5E' : '#C59A45')
+        : 'none',
       strokeWidth: 2,
     };
     const nextElements = isFrame ? [el, ...cardData.elements] : [...cardData.elements, el];
@@ -402,6 +410,11 @@ export const CardDesignerView: React.FC<CardDesignerViewProps> = ({
     await new Promise((r) => setTimeout(r, 80));
 
     try {
+      if (typeof document !== 'undefined' && document.fonts?.ready) {
+        try {
+          await document.fonts.ready;
+        } catch {}
+      }
       const safeName = (title || 'family-room-card').replace(/[^\w\u0980-\u09FF-]+/g, '_');
       if (format === 'png') {
         const { toPng } = await import('html-to-image');
@@ -497,7 +510,11 @@ export const CardDesignerView: React.FC<CardDesignerViewProps> = ({
                   color: el.color || '#0F172A',
                   textAlign: el.textAlign || 'center',
                   letterSpacing: `${el.letterSpacing || 0}em`,
-                  lineHeight: el.lineHeight || 1.3,
+                  lineHeight: el.lineHeight || 1.35,
+                  textShadow: el.textShadow && el.textShadow !== 'none' ? el.textShadow : undefined,
+                  backgroundColor: el.textBgColor && el.textBgColor !== 'none' ? el.textBgColor : undefined,
+                  padding: el.textPadding ? `${el.textPadding}px ${el.textPadding * 1.6}px` : undefined,
+                  borderRadius: el.borderRadius ? `${el.borderRadius}px` : undefined,
                   whiteSpace: 'pre-wrap',
                   wordBreak: 'break-word',
                 }}
@@ -727,22 +744,52 @@ export const CardDesignerView: React.FC<CardDesignerViewProps> = ({
             )}
 
             {leftTool === 'shapes' && (
-              <div className="grid grid-cols-2 gap-2">
-                {SHAPE_LIST.map((s) => (
-                  <button
-                    key={s.kind}
-                    type="button"
-                    onClick={() => addShapeElement(s.kind, isBn ? s.labelBn : s.labelEn)}
-                    className="p-2.5 rounded-lg border border-slate-200 hover:border-[#0F766E] bg-slate-50 hover:bg-white flex flex-col items-center gap-1.5 cursor-pointer"
-                  >
-                    <div className="w-10 h-10">
-                      <CardElementSvg kind={s.kind} strokeColor="#0F766E" fillColor="#E2E8F0" strokeWidth={2} />
-                    </div>
-                    <span className="text-[11px] font-medium text-slate-700 truncate w-full text-center">
-                      {isBn ? s.labelBn : s.labelEn}
-                    </span>
-                  </button>
-                ))}
+              <div className="space-y-2.5">
+                <div className="flex flex-wrap gap-1">
+                  {([
+                    { id: 'all', bn: `সব (${STUDIO_SHAPES.length})`, en: `All (${STUDIO_SHAPES.length})` },
+                    { id: 'love', bn: 'লাভ', en: 'Love' },
+                    { id: 'frames', bn: 'ফ্রেম', en: 'Frames' },
+                    { id: 'cultural', bn: 'ফ্লোরাল', en: 'Floral' },
+                    { id: 'celebration', bn: 'উৎসব', en: 'Festive' },
+                    { id: 'dividers', bn: 'লাইন', en: 'Lines' },
+                  ] as const).map((cat) => (
+                    <button
+                      key={cat.id}
+                      type="button"
+                      onClick={() => setShapeFilter(cat.id)}
+                      className={`px-2 py-1 rounded-md text-[10px] font-semibold cursor-pointer transition-colors ${
+                        shapeFilter === cat.id
+                          ? 'bg-[#0F766E] text-white'
+                          : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+                      }`}
+                    >
+                      {isBn ? cat.bn : cat.en}
+                    </button>
+                  ))}
+                </div>
+                <div className="grid grid-cols-3 gap-1.5 max-h-[52vh] overflow-y-auto studio-scroll pr-0.5">
+                  {STUDIO_SHAPES.filter((s) => shapeFilter === 'all' || s.category === shapeFilter).map((s) => (
+                    <button
+                      key={s.kind}
+                      type="button"
+                      onClick={() => addShapeElement(s)}
+                      className="p-2 rounded-lg border border-slate-200 hover:border-[#0F766E] bg-slate-50 hover:bg-white flex flex-col items-center gap-1 cursor-pointer transition-colors"
+                    >
+                      <div className="w-8 h-8">
+                        <CardElementSvg
+                          kind={s.kind}
+                          strokeColor={s.category === 'love' ? '#B8335B' : '#0F766E'}
+                          fillColor={s.category === 'frames' ? 'none' : s.category === 'love' ? '#F3CCD8' : '#E2E8F0'}
+                          strokeWidth={2}
+                        />
+                      </div>
+                      <span className="text-[9.5px] font-medium text-slate-700 truncate w-full text-center">
+                        {isBn ? s.labelBn : s.labelEn}
+                      </span>
+                    </button>
+                  ))}
+                </div>
               </div>
             )}
 
@@ -780,18 +827,46 @@ export const CardDesignerView: React.FC<CardDesignerViewProps> = ({
 
                 <div>
                   <label className="text-xs font-semibold text-slate-700 block mb-2">
+                    {isBn ? 'লাক্সারি টেক্সচার (১৬)' : 'Luxury Textures (16)'}
+                  </label>
+                  <div className="grid grid-cols-2 gap-1.5">
+                    {STUDIO_TEXTURES.map((tex) => (
+                      <button
+                        key={tex.id}
+                        type="button"
+                        onClick={() =>
+                          commitCardData({
+                            ...cardData,
+                            backgroundColor: tex.baseColor,
+                            backgroundGradient: tex.cssBackground,
+                            backgroundImageUrl: undefined,
+                          })
+                        }
+                        className="h-11 rounded-lg border border-slate-200 hover:border-[#0F766E] overflow-hidden flex items-end p-1 cursor-pointer transition-colors"
+                        style={{ backgroundColor: tex.baseColor, backgroundImage: tex.cssBackground }}
+                      >
+                        <span className="text-[9.5px] font-semibold px-1.5 py-0.5 rounded bg-black/55 text-white truncate max-w-full">
+                          {isBn ? tex.labelBn : tex.labelEn}
+                        </span>
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                <div>
+                  <label className="text-xs font-semibold text-slate-700 block mb-2">
                     {isBn ? 'গ্রেডিয়েন্ট থিম' : 'Gradient Presets'}
                   </label>
-                  <div className="grid grid-cols-2 gap-2">
+                  <div className="grid grid-cols-2 gap-1.5">
                     {BG_GRADIENTS.map((g) => (
                       <button
                         key={g.label}
                         type="button"
                         onClick={() => commitCardData({ ...cardData, backgroundGradient: g.css, backgroundImageUrl: undefined })}
-                        className="h-12 rounded-lg border border-slate-200 overflow-hidden flex items-end p-1.5 cursor-pointer"
+                        className="h-10 rounded-lg border border-slate-200 overflow-hidden flex items-end p-1 cursor-pointer"
                         style={{ backgroundImage: g.css }}
                       >
-                        <span className="text-[10px] font-medium px-1.5 py-0.5 rounded bg-black/45 text-white">
+                        <span className="text-[9.5px] font-medium px-1.5 py-0.5 rounded bg-black/45 text-white">
                           {g.label}
                         </span>
                       </button>
@@ -968,18 +1043,61 @@ export const CardDesignerView: React.FC<CardDesignerViewProps> = ({
                   </div>
 
                   <div>
-                    <label className="text-[11px] font-medium text-slate-500 block mb-1">
-                      {isBn ? 'ফন্ট' : 'Font Family'}
-                    </label>
-                    <select
-                      value={selectedElement.fontFamily}
-                      onChange={(e) => updateElement(selectedElement.id, { fontFamily: e.target.value })}
-                      className="w-full px-2.5 py-1.5 rounded-lg border border-slate-200 text-xs text-slate-900 bg-white"
-                    >
-                      {FONT_OPTIONS.map((f) => (
-                        <option key={f.value} value={f.value}>{f.label}</option>
-                      ))}
-                    </select>
+                    <div className="flex items-center justify-between mb-1.5">
+                      <label className="text-[11px] font-medium text-slate-500">
+                        {isBn ? 'ফন্ট স্টাইল (৪৬টি)' : 'Font Library (46)'}
+                      </label>
+                      <div className="inline-flex bg-slate-100 rounded-md p-0.5 text-[10px] font-semibold">
+                        <button
+                          type="button"
+                          onClick={() => setFontTab('bn')}
+                          className={`px-2 py-0.5 rounded cursor-pointer ${fontTab === 'bn' ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-500'}`}
+                        >
+                          বাংলা ({BENGALI_FONTS.length})
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setFontTab('en')}
+                          className={`px-2 py-0.5 rounded cursor-pointer ${fontTab === 'en' ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-500'}`}
+                        >
+                          EN ({ENGLISH_FONTS.length})
+                        </button>
+                      </div>
+                    </div>
+                    <div className="max-h-36 overflow-y-auto studio-scroll border border-slate-200 rounded-lg divide-y divide-slate-100 bg-white">
+                      {(fontTab === 'bn' ? BENGALI_FONTS : ENGLISH_FONTS).map((f) => {
+                        const isActive =
+                          selectedElement.fontFamily === f.family &&
+                          (f.weight ? selectedElement.fontWeight === f.weight : true);
+                        return (
+                          <button
+                            key={f.id}
+                            type="button"
+                            onClick={() =>
+                              updateElement(selectedElement.id, {
+                                fontFamily: f.family,
+                                fontWeight: f.weight ?? selectedElement.fontWeight ?? 400,
+                                fontStyle: f.style ?? 'normal',
+                                letterSpacing: f.letterSpacing ?? selectedElement.letterSpacing ?? 0,
+                              })
+                            }
+                            className={`w-full px-2.5 py-1.5 text-left flex items-center justify-between gap-2 cursor-pointer transition-colors ${
+                              isActive ? 'bg-teal-50 text-[#0F766E]' : 'hover:bg-slate-50 text-slate-800'
+                            }`}
+                          >
+                            <span
+                              className="text-xs truncate"
+                              style={{ fontFamily: f.family, fontWeight: f.weight || 400, fontStyle: f.style || 'normal' }}
+                            >
+                              {f.sample}
+                            </span>
+                            <span className="text-[9.5px] text-slate-400 shrink-0 truncate max-w-[92px]">
+                              {f.label}
+                            </span>
+                          </button>
+                        );
+                      })}
+                    </div>
                   </div>
 
                   <div className="grid grid-cols-2 gap-2.5">
@@ -1052,6 +1170,104 @@ export const CardDesignerView: React.FC<CardDesignerViewProps> = ({
                       className="w-8 h-7 rounded border border-slate-200 cursor-pointer"
                     />
                   </div>
+
+                  {/* Letter Spacing & Line Height */}
+                  <div className="grid grid-cols-2 gap-2.5">
+                    <div>
+                      <label className="text-[10.5px] font-medium text-slate-500 block mb-1">
+                        {isBn ? 'অক্ষর ফাঁকা' : 'Spacing'} ({(selectedElement.letterSpacing ?? 0).toFixed(2)})
+                      </label>
+                      <input
+                        type="range"
+                        min={-0.05}
+                        max={0.35}
+                        step={0.01}
+                        value={selectedElement.letterSpacing ?? 0}
+                        onChange={(e) => updateElement(selectedElement.id, { letterSpacing: Number(e.target.value) })}
+                        className="w-full accent-[#0F766E]"
+                      />
+                    </div>
+                    <div>
+                      <label className="text-[10.5px] font-medium text-slate-500 block mb-1">
+                        {isBn ? 'লাইন হাইট' : 'Line Height'} ({(selectedElement.lineHeight ?? 1.35).toFixed(2)})
+                      </label>
+                      <input
+                        type="range"
+                        min={0.9}
+                        max={2.2}
+                        step={0.05}
+                        value={selectedElement.lineHeight ?? 1.35}
+                        onChange={(e) => updateElement(selectedElement.id, { lineHeight: Number(e.target.value) })}
+                        className="w-full accent-[#0F766E]"
+                      />
+                    </div>
+                  </div>
+
+                  {/* Text Shadow Presets */}
+                  <div>
+                    <label className="text-[10.5px] font-medium text-slate-500 block mb-1">
+                      {isBn ? 'টেক্সট শ্যাডো / গ্লো' : 'Text Shadow'}
+                    </label>
+                    <div className="grid grid-cols-4 gap-1">
+                      {TEXT_SHADOW_PRESETS.map((sp) => (
+                        <button
+                          key={sp.labelEn}
+                          type="button"
+                          onClick={() => updateElement(selectedElement.id, { textShadow: sp.value })}
+                          className={`py-1 rounded-md border text-[10px] font-medium cursor-pointer ${
+                            (selectedElement.textShadow || 'none') === sp.value
+                              ? 'border-[#0F766E] bg-teal-50 text-[#0F766E]'
+                              : 'border-slate-200 text-slate-600 hover:bg-slate-50'
+                          }`}
+                        >
+                          {isBn ? sp.labelBn : sp.labelEn}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+
+                  {/* Highlight Box Background */}
+                  <div className="grid grid-cols-2 gap-2.5 items-end">
+                    <div>
+                      <label className="text-[10.5px] font-medium text-slate-500 block mb-1">
+                        {isBn ? 'ব্যাকগ্রাউন্ড পিল' : 'Text Highlight'}
+                      </label>
+                      <div className="flex items-center gap-1.5">
+                        <input
+                          type="color"
+                          value={selectedElement.textBgColor && selectedElement.textBgColor !== 'none' ? selectedElement.textBgColor : '#ffffff'}
+                          onChange={(e) =>
+                            updateElement(selectedElement.id, {
+                              textBgColor: e.target.value,
+                              textPadding: selectedElement.textPadding || 6,
+                              borderRadius: selectedElement.borderRadius || 8,
+                            })
+                          }
+                          className="w-8 h-7 rounded border border-slate-200 cursor-pointer"
+                        />
+                        <button
+                          type="button"
+                          onClick={() => updateElement(selectedElement.id, { textBgColor: 'none', textPadding: 0 })}
+                          className="text-[10px] text-slate-500 hover:text-rose-600 underline cursor-pointer"
+                        >
+                          {isBn ? 'সরান' : 'Clear'}
+                        </button>
+                      </div>
+                    </div>
+                    <div>
+                      <label className="text-[10.5px] font-medium text-slate-500 block mb-1">
+                        {isBn ? 'প্যাডিং' : 'Padding'} ({selectedElement.textPadding || 0}px)
+                      </label>
+                      <input
+                        type="range"
+                        min={0}
+                        max={20}
+                        value={selectedElement.textPadding || 0}
+                        onChange={(e) => updateElement(selectedElement.id, { textPadding: Number(e.target.value) })}
+                        className="w-full accent-[#0F766E]"
+                      />
+                    </div>
+                  </div>
                 </>
               )}
 
@@ -1073,12 +1289,21 @@ export const CardDesignerView: React.FC<CardDesignerViewProps> = ({
                       <label className="text-[11px] font-medium text-slate-500 block mb-1">
                         {isBn ? 'ভিতরের রঙ' : 'Fill'}
                       </label>
-                      <input
-                        type="color"
-                        value={selectedElement.fillColor && selectedElement.fillColor !== 'none' ? selectedElement.fillColor : '#ffffff'}
-                        onChange={(e) => updateElement(selectedElement.id, { fillColor: e.target.value })}
-                        className="w-full h-8 rounded border border-slate-200 cursor-pointer"
-                      />
+                      <div className="flex items-center gap-1.5">
+                        <input
+                          type="color"
+                          value={selectedElement.fillColor && selectedElement.fillColor !== 'none' ? selectedElement.fillColor : '#ffffff'}
+                          onChange={(e) => updateElement(selectedElement.id, { fillColor: e.target.value })}
+                          className="flex-1 h-8 rounded border border-slate-200 cursor-pointer"
+                        />
+                        <button
+                          type="button"
+                          onClick={() => updateElement(selectedElement.id, { fillColor: 'none' })}
+                          className="px-2 py-1.5 rounded border border-slate-200 text-[10px] text-slate-600 hover:bg-slate-50 cursor-pointer"
+                        >
+                          {isBn ? 'ফাঁকা' : 'None'}
+                        </button>
+                      </div>
                     </div>
                   </div>
                   <div>
@@ -1114,8 +1339,24 @@ export const CardDesignerView: React.FC<CardDesignerViewProps> = ({
                 </div>
               )}
 
-              {/* Shared Position / Size / Opacity / Rotation */}
+              {/* Shared Position / Centering / Size / Opacity / Rotation */}
               <div className="pt-3 border-t border-slate-100 space-y-2.5">
+                <div className="grid grid-cols-2 gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => updateElement(selectedElement.id, { x: 50 })}
+                    className="py-1.5 rounded-lg border border-slate-200 bg-slate-50 hover:bg-white text-[10.5px] font-semibold text-slate-700 cursor-pointer"
+                  >
+                    {isBn ? '↔ আনুভূমিক সেন্টার' : '↔ Center X'}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => updateElement(selectedElement.id, { y: 50 })}
+                    className="py-1.5 rounded-lg border border-slate-200 bg-slate-50 hover:bg-white text-[10.5px] font-semibold text-slate-700 cursor-pointer"
+                  >
+                    {isBn ? '↕ উল্লম্ব সেন্টার' : '↕ Center Y'}
+                  </button>
+                </div>
                 <div className="grid grid-cols-2 gap-2.5">
                   <div>
                     <label className="text-[11px] font-medium text-slate-500 block mb-1">

@@ -15,6 +15,7 @@ import {
   Settings,
   Languages,
   Plus,
+  ShieldCheck,
 } from 'lucide-react';
 import { StudioLanguage, StudioTab } from '../types';
 
@@ -32,6 +33,7 @@ interface StudioLayoutProps {
     favorites: number;
   };
   userEmail?: string | null;
+  isAdmin?: boolean;
   children: React.ReactNode;
 }
 
@@ -56,6 +58,7 @@ const NAV_ITEMS: NavItem[] = [
   { id: 'published', labelBn: 'প্রকাশিত ও RSVP', labelEn: 'Published & RSVP', icon: Send, group: 'library', countKey: 'published' },
   { id: 'recently-edited', labelBn: 'সাম্প্রতিক কাজ', labelEn: 'Recent', icon: Clock, group: 'library' },
   { id: 'settings', labelBn: 'সেটিংস', labelEn: 'Settings', icon: Settings, group: 'system' },
+  { id: 'admin-dashboard', labelBn: 'অ্যাডমিন প্যানেল', labelEn: 'Admin Panel', icon: ShieldCheck, group: 'system' },
 ];
 
 export const StudioLayout: React.FC<StudioLayoutProps> = ({
@@ -66,10 +69,12 @@ export const StudioLayout: React.FC<StudioLayoutProps> = ({
   onQuickCreateCard,
   counts,
   userEmail,
+  isAdmin = false,
   children,
 }) => {
   const isBn = lang === 'bn';
   const isEditorView = activeTab === 'card-designer' || activeTab === 'digital-builder';
+  const visibleNavItems = isAdmin ? NAV_ITEMS : NAV_ITEMS.filter((n) => n.id !== 'admin-dashboard');
 
   const groups: { key: NavItem['group']; labelBn: string; labelEn: string }[] = [
     { key: 'workspace', labelBn: 'ওয়ার্কস্পেস', labelEn: 'Workspace' },
@@ -104,8 +109,8 @@ export const StudioLayout: React.FC<StudioLayoutProps> = ({
         </div>
 
         <nav className="hidden lg:flex items-center gap-6 text-xs font-medium text-slate-600">
-          {(['overview', 'templates', 'card-designer', 'digital-builder', 'published'] as StudioTab[]).map((tabId) => {
-            const item = NAV_ITEMS.find((n) => n.id === tabId)!;
+          {(['overview', 'templates', 'card-designer', 'digital-builder', ...(isAdmin ? ['admin-dashboard'] : ['published'])] as StudioTab[]).map((tabId) => {
+            const item = visibleNavItems.find((n) => n.id === tabId)!;
             const active = activeTab === tabId;
             return (
               <button
@@ -151,7 +156,7 @@ export const StudioLayout: React.FC<StudioLayoutProps> = ({
 
       {/* Mobile Horizontal Nav */}
       <div className="lg:hidden bg-white border-b border-slate-200 px-3 py-2 flex items-center gap-1.5 overflow-x-auto studio-scroll">
-        {NAV_ITEMS.map((item) => {
+        {visibleNavItems.map((item) => {
           const Icon = item.icon;
           const isActive = activeTab === item.id;
           return (
@@ -183,7 +188,7 @@ export const StudioLayout: React.FC<StudioLayoutProps> = ({
                   {isBn ? grp.labelBn : grp.labelEn}
                 </p>
                 <div className="flex flex-col gap-0.5">
-                  {NAV_ITEMS.filter((i) => i.group === grp.key).map((item) => {
+                  {visibleNavItems.filter((i) => i.group === grp.key).map((item) => {
                     const Icon = item.icon;
                     const isActive = activeTab === item.id;
                     const countVal = item.countKey && counts ? counts[item.countKey] : undefined;

@@ -11,7 +11,8 @@ export type StudioTab =
   | 'drafts'
   | 'published'
   | 'recently-edited'
-  | 'settings';
+  | 'settings'
+  | 'admin-dashboard';
 
 export type CardSizePresetId = '5x7' | '4x6' | 'a5' | 'a4' | 'square' | 'custom';
 
@@ -67,14 +68,45 @@ export type CardElementType = 'text' | 'shape' | 'image';
 
 export type CardShapeKind =
   | 'arch-frame'
+  | 'mughal-arch'
   | 'rect-frame'
   | 'alpona-rosette'
+  | 'mandala'
   | 'crescent'
+  | 'mosque-dome'
   | 'divider'
+  | 'divider-heart'
+  | 'divider-ornate'
   | 'diamond-frame'
   | 'oval-frame'
+  | 'circle-frame'
+  | 'scalloped-frame'
+  | 'hexagon'
+  | 'octagon'
+  | 'ticket-frame'
   | 'circle'
-  | 'star';
+  | 'star'
+  | 'burst-star'
+  | 'heart'
+  | 'double-heart'
+  | 'heart-outline'
+  | 'heart-arrow'
+  | 'heart-wreath'
+  | 'ring-pair'
+  | 'infinity-love'
+  | 'floral-wreath'
+  | 'lotus'
+  | 'leaf-sprig'
+  | 'butterfly'
+  | 'corner-flourish'
+  | 'crown'
+  | 'wax-seal'
+  | 'ribbon-banner'
+  | 'bow'
+  | 'sparkle-cluster'
+  | 'gift-box'
+  | 'balloon'
+  | 'pill-tag';
 
 export interface CardElement {
   id: string;
@@ -101,6 +133,11 @@ export interface CardElement {
   textAlign?: 'left' | 'center' | 'right';
   letterSpacing?: number; // em
   lineHeight?: number;
+  textShadow?: string;
+  textStrokeWidth?: number;
+  textStrokeColor?: string;
+  textBgColor?: string;
+  textPadding?: number;
   // Shape props
   shapeKind?: CardShapeKind;
   strokeColor?: string;
@@ -127,6 +164,14 @@ export interface DigitalScheduleItem {
   note?: string;
 }
 
+export type DigitalAnimationStyle =
+  | 'royal-fade'
+  | 'petal-float'
+  | 'curtain-reveal'
+  | 'sparkle-rise'
+  | 'editorial-slide'
+  | 'candle-glow';
+
 export interface DigitalInvitationData {
   themeBg: string;
   themeSurface: string;
@@ -135,6 +180,15 @@ export interface DigitalInvitationData {
   mutedColor: string;
   fontPairingId: string;
   layoutStyle: 'arch-floral' | 'crescent-islamic' | 'alpona-bengali' | 'editorial' | 'festive';
+  animationStyle?: DigitalAnimationStyle;
+  envelopeEnabled?: boolean;
+  envelopeColor?: string;
+  envelopeFlapColor?: string;
+  envelopeAccent?: string;
+  envelopeSealColor?: string;
+  envelopeSealText?: string;
+  envelopeTextColor?: string;
+  envelopeMessage?: string;
   eyebrow: string;
   title: string;
   subtitle: string;
@@ -154,6 +208,8 @@ export interface DigitalInvitationData {
 export interface InvitationProject {
   id: string;
   ownerUid: string;
+  ownerName?: string;
+  ownerEmail?: string;
   title: string;
   kind: 'card' | 'digital';
   categoryId: string;
@@ -161,6 +217,7 @@ export interface InvitationProject {
   sizePreset: CardSizePresetId;
   status: ProjectStatus;
   shareSlug?: string;
+  viewCount?: number;
   isFavorite: boolean;
   eventDate?: string;
   cardData?: CardDesignData;
@@ -172,7 +229,10 @@ export interface InvitationProject {
 export interface InvitationRsvp {
   id: string;
   invitationId: string;
+  invitationTitle?: string;
+  shareSlug?: string;
   guestName: string;
+  phone?: string;
   status: 'attending' | 'declined' | 'maybe';
   guestCount: number;
   message?: string;

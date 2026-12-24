@@ -27,17 +27,33 @@
       try {
         if (!sessionStorage.getItem('fr_sw_cleaned')) {
           sessionStorage.setItem('fr_sw_cleaned', '1');
+          var tasks = [];
+          var hadLegacy = false;
           if ('serviceWorker' in navigator && navigator.serviceWorker && navigator.serviceWorker.getRegistrations) {
-            navigator.serviceWorker.getRegistrations().then(function(registrations) {
-              for (var i = 0; i < registrations.length; i++) {
-                registrations[i].unregister().catch(function() {});
-              }
-            }).catch(function() {});
+            tasks.push(
+              navigator.serviceWorker.getRegistrations().then(function(registrations) {
+                if (registrations && registrations.length > 0) hadLegacy = true;
+                return Promise.all((registrations || []).map(function(reg) {
+                  return reg.unregister().catch(function() {});
+                }));
+              }).catch(function() {})
+            );
           }
           if ('caches' in window && window.caches && window.caches.keys) {
-            caches.keys().then(function(names) {
-              for (var i = 0; i < names.length; i++) {
-                caches.delete(names[i]).catch(function() {});
+            tasks.push(
+              caches.keys().then(function(names) {
+                if (names && names.length > 0) hadLegacy = true;
+                return Promise.all((names || []).map(function(name) {
+                  return caches.delete(name).catch(function() {});
+                }));
+              }).catch(function() {})
+            );
+          }
+          if (tasks.length > 0) {
+            Promise.all(tasks).then(function() {
+              if (hadLegacy && !sessionStorage.getItem('fr_sw_reloaded')) {
+                sessionStorage.setItem('fr_sw_reloaded', '1');
+                window.location.reload();
               }
             }).catch(function() {});
           }

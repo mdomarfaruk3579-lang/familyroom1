@@ -1,5 +1,5 @@
 import { lazy, Suspense } from 'react';
-import { BrowserRouter as Router, Routes, Route } from 'react-router-dom';
+import { BrowserRouter as Router, Routes, Route, useLocation } from 'react-router-dom';
 import { AuthProvider } from './AuthContext';
 import { LanguageProvider } from './LanguageContext';
 import Home from './pages/Home';
@@ -30,42 +30,63 @@ function PageLoader() {
   );
 }
 
+function AppShell() {
+  const location = useLocation();
+  const isStandaloneInvite = location.pathname.startsWith('/invite/');
+
+  // Render published digital invitation links truly full-screen with zero site chrome
+  if (isStandaloneInvite) {
+    return (
+      <div className="min-h-screen w-full overflow-x-hidden">
+        <Suspense fallback={<PageLoader />}>
+          <Routes>
+            <Route path="/invite/:slug" element={<PublicInvitationPage />} />
+          </Routes>
+        </Suspense>
+      </div>
+    );
+  }
+
+  return (
+    <div className="min-h-screen bg-transparent text-[#1F2A28] font-sans relative flex flex-col">
+      <BackgroundAnimation />
+      <Suspense fallback={null}>
+        <WinterSnowfall />
+      </Suspense>
+      <Navbar />
+      <main className="flex-grow p-3 sm:p-4 md:p-8 relative z-10">
+        <Suspense fallback={<PageLoader />}>
+          <Routes>
+            <Route path="/" element={<Home />} />
+            <Route path="/login" element={<Login />} />
+            <Route path="/admin" element={<Admin />} />
+            <Route path="/member/:id" element={<Profile />} />
+            <Route path="/gallery" element={<Gallery />} />
+            <Route path="/statistics" element={<Statistics />} />
+            <Route path="/about" element={<AboutUs />} />
+            <Route path="/islamic" element={<IslamicHub />} />
+            <Route path="/islamic/*" element={<IslamicHub />} />
+            <Route path="/games" element={<FamilyGames />} />
+            <Route path="/invitations" element={<InvitationStudioPage />} />
+            <Route path="/invitations/*" element={<InvitationStudioPage />} />
+          </Routes>
+        </Suspense>
+      </main>
+      <Footer />
+      <OfflineIndicator />
+      <Suspense fallback={null}>
+        <OnboardingTour />
+      </Suspense>
+    </div>
+  );
+}
+
 export default function App() {
   return (
     <LanguageProvider>
       <AuthProvider>
         <Router>
-          <div className="min-h-screen bg-transparent text-[#1F2A28] font-sans relative flex flex-col">
-            <BackgroundAnimation />
-            <Suspense fallback={null}>
-              <WinterSnowfall />
-            </Suspense>
-            <Navbar />
-            <main className="flex-grow p-3 sm:p-4 md:p-8 relative z-10">
-              <Suspense fallback={<PageLoader />}>
-                <Routes>
-                  <Route path="/" element={<Home />} />
-                  <Route path="/login" element={<Login />} />
-                  <Route path="/admin" element={<Admin />} />
-                  <Route path="/member/:id" element={<Profile />} />
-                  <Route path="/gallery" element={<Gallery />} />
-                  <Route path="/statistics" element={<Statistics />} />
-                  <Route path="/about" element={<AboutUs />} />
-                  <Route path="/islamic" element={<IslamicHub />} />
-                  <Route path="/islamic/*" element={<IslamicHub />} />
-                  <Route path="/games" element={<FamilyGames />} />
-                  <Route path="/invitations" element={<InvitationStudioPage />} />
-                  <Route path="/invitations/*" element={<InvitationStudioPage />} />
-                  <Route path="/invite/:slug" element={<PublicInvitationPage />} />
-                </Routes>
-              </Suspense>
-            </main>
-            <Footer />
-            <OfflineIndicator />
-            <Suspense fallback={null}>
-              <OnboardingTour />
-            </Suspense>
-          </div>
+          <AppShell />
         </Router>
       </AuthProvider>
     </LanguageProvider>

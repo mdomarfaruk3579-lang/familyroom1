@@ -1,7 +1,6 @@
 import { useEffect, useState, useMemo, useCallback, lazy, Suspense } from 'react';
-import { collection, onSnapshot, query, orderBy } from 'firebase/firestore';
-import { db } from '../firebase';
 import { Member } from '../types';
+import { fetchMembersOnce, readMembersCache } from '../utils/membersCache';
 import MemberCard from '../components/MemberCard';
 import { parseBirthday, getBirthdayWindowStatus } from '../utils/birthdayUtils';
 import { useLanguage } from '../LanguageContext';
@@ -16,18 +15,7 @@ import { defaultFamilyMembers } from '../data/defaultMembers';
 export default function Home() {
   const navigate = useNavigate();
   const { t, lang } = useLanguage();
-  const [members, setMembers] = useState<Member[]>(() => {
-    try {
-      const cached = localStorage.getItem('family_members_cache');
-      if (cached) {
-        const parsed = JSON.parse(cached);
-        if (Array.isArray(parsed) && parsed.length > 0) {
-          return parsed;
-        }
-      }
-    } catch {}
-    return defaultFamilyMembers;
-  });
+  const [members, setMembers] = useState<Member[]>(() => readMembersCache() || defaultFamilyMembers);
   const [activeParentId, setActiveParentId] = useState<string | null>(null);
   const [activeGrandchildId, setActiveGrandchildId] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
@@ -40,38 +28,22 @@ export default function Home() {
 
   useEffect(() => {
     let isMounted = true;
-    const q = query(collection(db, 'members'), orderBy('order', 'asc'));
-    const unsubscribe = onSnapshot(
-      q,
-      (snapshot) => {
-        if (!isMounted) return;
-        if (!snapshot.empty) {
-          const data = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Member));
-          try {
-            const nextJson = JSON.stringify(data);
-            const prevJson = localStorage.getItem('family_members_cache');
-            if (nextJson !== prevJson) {
-              setMembers(data);
-              localStorage.setItem('family_members_cache', nextJson);
-            }
-          } catch {
-            setMembers(data);
+    fetchMembersOnce({ maxDocs: 250 }).then((data) => {
+      if (!isMounted) return;
+      if (data.length > 0) {
+        setMembers((prev) => {
+          if (prev.length === data.length && prev[0]?.id === data[0]?.id) {
+            try {
+              if (JSON.stringify(prev) === JSON.stringify(data)) return prev;
+            } catch {}
           }
-        }
-        setLoading(false);
-      },
-      (error) => {
-        if (!isMounted) return;
-        console.warn("Firestore Home onSnapshot Notice (quota/offline):", error);
-        setLoading(false);
-        if (error?.message?.includes('Quota') || error?.code === 'resource-exhausted') {
-          window.dispatchEvent(new CustomEvent('firestore_quota_exceeded'));
-        }
+          return data;
+        });
       }
-    );
+      setLoading(false);
+    });
     return () => {
       isMounted = false;
-      unsubscribe();
     };
   }, []);
 

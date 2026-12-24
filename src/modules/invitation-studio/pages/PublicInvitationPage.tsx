@@ -1,19 +1,55 @@
-import { useMemo } from 'react';
+import { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { ArrowLeft, MailOpen } from 'lucide-react';
-import { addRsvp, findPublishedInvitationBySlug } from '../services/invitationStore';
+import {
+  fetchPublishedInvitationBySlug,
+  incrementInvitationView,
+  submitPublicRsvp,
+} from '../services/invitationStore';
+import { loadStudioFonts } from '../constants/studioAssets';
+import { InvitationProject } from '../types';
 import { DigitalInvitationRenderer } from '../components/DigitalInvitationRenderer';
 
 export default function PublicInvitationPage() {
   const { slug } = useParams<{ slug: string }>();
+  const [invitation, setInvitation] = useState<InvitationProject | null>(null);
+  const [loading, setLoading] = useState(true);
 
-  const invitation = useMemo(() => findPublishedInvitationBySlug(slug), [slug]);
-  const shareUrl = `${window.location.origin}/invite/${slug || ''}`;
+  const shareUrl = typeof window !== 'undefined' ? `${window.location.origin}/invite/${slug || ''}` : '';
+
+  useEffect(() => {
+    loadStudioFonts();
+    let cancelled = false;
+    setLoading(true);
+    fetchPublishedInvitationBySlug(slug)
+      .then((found) => {
+        if (cancelled) return;
+        setInvitation(found);
+        if (found?.id) {
+          incrementInvitationView(found.id);
+        }
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [slug]);
+
+  if (loading) {
+    return (
+      <div className="min-h-screen w-full flex flex-col items-center justify-center bg-[#0B2320] text-[#F5E0BE] gap-3">
+        <div className="w-10 h-10 rounded-full border-4 border-[#E8C99B]/25 border-t-[#E8C99B] animate-spin" />
+        <p className="text-xs font-medium tracking-wide opacity-80">আমন্ত্রণপত্র খোলা হচ্ছে...</p>
+      </div>
+    );
+  }
 
   if (!invitation || !invitation.digitalData) {
     return (
       <div
-        className="min-h-[65vh] flex items-center justify-center px-4 py-12"
+        className="min-h-screen w-full flex items-center justify-center px-4 py-12 bg-[#F6F7F8]"
         style={{ fontFamily: "'Plus Jakarta Sans', 'Hind Siliguri', sans-serif" }}
       >
         <div className="max-w-lg w-full rounded-2xl bg-white border border-slate-200 p-8 sm:p-10 text-center shadow-sm">
@@ -51,13 +87,16 @@ export default function PublicInvitationPage() {
   }
 
   return (
-    <div className="max-w-3xl mx-auto rounded-2xl overflow-hidden border border-slate-200 shadow-lg my-4">
+    <div className="w-full min-h-screen">
       <DigitalInvitationRenderer
         data={invitation.digitalData}
         lang="bn"
         invitationId={invitation.id}
+        invitationTitle={invitation.title}
+        shareSlug={invitation.shareSlug}
         shareUrl={shareUrl}
-        onSubmitRsvp={(rsvp) => addRsvp(rsvp)}
+        fullScreen
+        onSubmitRsvp={(rsvp) => submitPublicRsvp(rsvp)}
       />
     </div>
   );

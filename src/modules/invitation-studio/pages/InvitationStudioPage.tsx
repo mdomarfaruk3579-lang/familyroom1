@@ -21,6 +21,7 @@ import {
   createDefaultCardProject,
   createDefaultDigitalProject,
   createDigitalProjectFromTemplate,
+  deleteAdminInvitation,
   deleteStudioProject,
   loadAllRsvps,
   loadFavoriteTemplateIds,
@@ -28,6 +29,7 @@ import {
   loadStudioProjects,
   saveFavoriteTemplateIds,
   saveStudioPreferences,
+  syncDigitalInvitationToCloud,
   upsertStudioProject,
 } from '../services/invitationStore';
 import {
@@ -51,6 +53,9 @@ const ProjectsManagerView = lazy(() =>
 );
 const TemplatePreviewModal = lazy(() =>
   import('../components/TemplatePreviewModal').then((m) => ({ default: m.TemplatePreviewModal }))
+);
+const StudioAdminDashboard = lazy(() =>
+  import('../components/StudioAdminDashboard').then((m) => ({ default: m.StudioAdminDashboard }))
 );
 
 function StudioViewFallback() {
@@ -131,15 +136,32 @@ export default function InvitationStudioPage() {
   };
 
   const handleSaveProject = (project: InvitationProject) => {
-    const updated = upsertStudioProject(user?.uid, project);
+    const stamped: InvitationProject = {
+      ...project,
+      ownerName: project.ownerName || user?.displayName || (isBn ? 'অতিথি ব্যবহারকারী' : 'Guest User'),
+      ownerEmail: project.ownerEmail || user?.email || '',
+    };
+    const updated = upsertStudioProject(user?.uid, stamped);
     setProjects(updated);
-    if (project.kind === 'card') setActiveCardProject(project);
-    else setActiveDigitalProject(project);
+    if (stamped.kind === 'card') setActiveCardProject(stamped);
+    else setActiveDigitalProject(stamped);
+
+    if (stamped.kind === 'digital' && stamped.status === 'published') {
+      syncDigitalInvitationToCloud(stamped).then((ok) => {
+        if (ok) {
+          notify(isBn ? 'ক্লাউডে প্রকাশিত হয়েছে! লিংকটি সবার জন্য চালু।' : 'Synced live for all guests!');
+        }
+      });
+    }
   };
 
   const handleDeleteProject = (projectId: string) => {
+    const target = projects.find((p) => p.id === projectId);
     const updated = deleteStudioProject(user?.uid, projectId);
     setProjects(updated);
+    if (target?.kind === 'digital') {
+      deleteAdminInvitation(projectId, target.shareSlug).catch(() => {});
+    }
     if (activeCardProject?.id === projectId) setActiveCardProject(null);
     if (activeDigitalProject?.id === projectId) setActiveDigitalProject(null);
     notify(isBn ? 'প্রজেক্ট মুছে ফেলা হয়েছে।' : 'Project deleted.');
@@ -225,6 +247,7 @@ export default function InvitationStudioPage() {
           favorites: stats.favoriteCount,
         }}
         userEmail={user?.email}
+        isAdmin={isAdmin}
       >
         {activeTab === 'overview' && (
           <div className="space-y-8">
@@ -577,6 +600,10 @@ export default function InvitationStudioPage() {
               onDeleteProject={handleDeleteProject}
               onNotify={notify}
             />
+          )}
+
+          {activeTab === 'admin-dashboard' && isAdmin && (
+            <StudioAdminDashboard lang={lang} onNotify={notify} />
           )}
         </Suspense>
 

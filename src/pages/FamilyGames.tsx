@@ -2,9 +2,8 @@ import React, { useState, useEffect } from 'react';
 import { motion } from 'framer-motion';
 import { Link, useSearchParams } from 'react-router-dom';
 import { ArrowLeft, Play, Gamepad2, Timer, Users, Camera, GitBranch, Dices, Flame } from 'lucide-react';
-import { collection, onSnapshot, query, orderBy } from 'firebase/firestore';
-import { db } from '../firebase';
 import { Member } from '../types';
+import { fetchMembersOnce, readMembersCache } from '../utils/membersCache';
 import { defaultFamilyMembers } from '../data/defaultMembers';
 import { RelationQuizGame } from '../components/games/RelationQuizGame';
 import { FamilyTreePuzzleGame } from '../components/games/FamilyTreePuzzleGame';
@@ -185,35 +184,18 @@ export default function FamilyGames() {
       ? gameParam
       : 'menu';
 
-  const [members, setMembers] = useState<Member[]>(() => {
-    try {
-      const cached = localStorage.getItem('family_members_cache');
-      if (cached) {
-        const parsed = JSON.parse(cached);
-        if (Array.isArray(parsed) && parsed.length > 0) return parsed;
-      }
-    } catch {}
-    return defaultFamilyMembers;
-  });
+  const [members, setMembers] = useState<Member[]>(() => readMembersCache() || defaultFamilyMembers);
 
   useEffect(() => {
-    const q = query(collection(db, 'members'), orderBy('order', 'asc'));
-    const unsub = onSnapshot(
-      q,
-      (snap) => {
-        if (!snap.empty) {
-          const data = snap.docs.map((d) => ({ id: d.id, ...d.data() } as Member));
-          setMembers(data);
-          try {
-            localStorage.setItem('family_members_cache', JSON.stringify(data));
-          } catch {}
-        }
-      },
-      () => {
-        // fallback already loaded
+    let active = true;
+    fetchMembersOnce({ maxDocs: 250 }).then((data) => {
+      if (active && data.length > 0) {
+        setMembers(data);
       }
-    );
-    return () => unsub();
+    });
+    return () => {
+      active = false;
+    };
   }, []);
 
   const setGame = (game: ActiveGame) => {

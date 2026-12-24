@@ -4,9 +4,8 @@ import { useAuth } from '../AuthContext';
 import { useLanguage } from '../LanguageContext';
 import { LogOut, Settings, Users, Home, Image as ImageIcon, Info, ShieldCheck, Download, Loader2, CheckCircle2 } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { collection, getDocs, query, orderBy } from 'firebase/firestore';
-import { db } from '../firebase';
 import { Member } from '../types';
+import { fetchMembersOnce } from '../utils/membersCache';
 import type { FamilyTreePdfDownloaderRef } from './FamilyTreePdfDownloader';
 
 const FamilyTreePdfDownloader = lazy(() =>
@@ -24,27 +23,7 @@ export default function Navbar() {
   const downloaderRef = useRef<FamilyTreePdfDownloaderRef>(null);
 
   const loadMembersForPdf = async (): Promise<Member[]> => {
-    try {
-      const cached = localStorage.getItem('family_members_cache');
-      if (cached) {
-        const parsed = JSON.parse(cached);
-        if (Array.isArray(parsed) && parsed.length > 0) {
-          return parsed;
-        }
-      }
-    } catch {}
-    try {
-      const q = query(collection(db, 'members'), orderBy('order', 'asc'));
-      const snapshot = await getDocs(q);
-      if (!snapshot.empty) {
-        const data = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Member));
-        try {
-          localStorage.setItem('family_members_cache', JSON.stringify(data));
-        } catch {}
-        return data;
-      }
-    } catch {}
-    return [];
+    return fetchMembersOnce({ maxDocs: 250 });
   };
 
   const handleLogoClick = (e: React.MouseEvent) => {

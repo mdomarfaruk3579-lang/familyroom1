@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   ArrowLeft,
   Save,
@@ -11,10 +11,18 @@ import {
   Plus,
   Trash2,
   Image as ImageIcon,
+  MailOpen,
+  Sparkles,
 } from 'lucide-react';
 import { PREMIUM_FONT_PAIRINGS } from '../constants/categories';
+import {
+  ANIMATION_PRESETS,
+  ENVELOPE_PRESETS,
+  loadStudioFonts,
+} from '../constants/studioAssets';
 import { slugifyEventTitle } from '../services/invitationStore';
 import {
+  DigitalAnimationStyle,
   DigitalInvitationData,
   DigitalScheduleItem,
   InvitationProject,
@@ -30,12 +38,15 @@ interface DigitalBuilderViewProps {
   onNotify: (message: string) => void;
 }
 
-type BuilderSection = 'event' | 'theme' | 'schedule' | 'venue';
+type BuilderSection = 'event' | 'theme' | 'envelope' | 'schedule' | 'venue';
 
 const THEME_PRESETS = [
   { label: 'Emerald Royal', bg: '#0B3A3D', surface: 'rgba(255,255,255,0.06)', accent: '#E8C99B', text: '#FAF3E7', muted: '#C4D7D3' },
   { label: 'Ivory Classic', bg: '#FBF8F3', surface: '#FFFFFF', accent: '#9E3A47', text: '#24181A', muted: '#6E5A5D' },
   { label: 'Crimson Alpona', bg: '#6E1820', surface: 'rgba(255,255,255,0.07)', accent: '#F2C97D', text: '#FFF6E8', muted: '#E6CBB3' },
+  { label: 'Rose Champagne', bg: '#FCF2F4', surface: '#FFFFFF', accent: '#A63A59', text: '#351722', muted: '#7A5461' },
+  { label: 'Blush Pearl', bg: '#FBF5F1', surface: '#FFFFFF', accent: '#B07D4F', text: '#2D211A', muted: '#756054' },
+  { label: 'Obsidian Gold', bg: '#121215', surface: 'rgba(255,255,255,0.05)', accent: '#E5A94C', text: '#F7F1E5', muted: '#B8AD9B' },
   { label: 'Midnight Slate', bg: '#0F172A', surface: 'rgba(255,255,255,0.06)', accent: '#38BDF8', text: '#F8FAFC', muted: '#CBD5E1' },
   { label: 'Sage Botanical', bg: '#F3F7F4', surface: '#FFFFFF', accent: '#0F766E', text: '#142621', muted: '#526A62' },
 ];
@@ -54,13 +65,20 @@ export const DigitalBuilderView: React.FC<DigitalBuilderViewProps> = ({
   const [data, setData] = useState<DigitalInvitationData>(project.digitalData!);
   const [section, setSection] = useState<BuilderSection>('event');
   const [device, setDevice] = useState<'mobile' | 'desktop'>('mobile');
+  const [previewEnvelope, setPreviewEnvelope] = useState(false);
+  const [previewKey, setPreviewKey] = useState(0);
   const [copied, setCopied] = useState(false);
 
-  React.useEffect(() => {
+  useEffect(() => {
+    loadStudioFonts();
+  }, []);
+
+  useEffect(() => {
     setTitle(project.title);
     setShareSlug(project.shareSlug || slugifyEventTitle(project.title));
     setStatus(project.status);
     if (project.digitalData) setData(project.digitalData);
+    setPreviewEnvelope(false);
   }, [project.id]);
 
   const liveUrl = `${window.location.origin}/invite/${shareSlug}`;
@@ -134,6 +152,15 @@ export const DigitalBuilderView: React.FC<DigitalBuilderViewProps> = ({
     update({ schedule: data.schedule.filter((row) => row.id !== id) });
   };
 
+  const toggleEnvelopePreview = () => {
+    setPreviewEnvelope((prev) => !prev);
+    setPreviewKey((k) => k + 1);
+  };
+
+  const replayAnimationPreview = () => {
+    setPreviewKey((k) => k + 1);
+  };
+
   return (
     <div className="flex flex-col min-h-[78vh] bg-[#F1F3F5]">
       {/* Top Toolbar */}
@@ -159,7 +186,7 @@ export const DigitalBuilderView: React.FC<DigitalBuilderViewProps> = ({
           </span>
         </div>
 
-        <div className="flex items-center gap-1.5">
+        <div className="flex flex-wrap items-center gap-1.5">
           {status === 'published' && (
             <>
               <button
@@ -204,18 +231,19 @@ export const DigitalBuilderView: React.FC<DigitalBuilderViewProps> = ({
       <div className="flex-1 grid grid-cols-1 lg:grid-cols-12">
         {/* Left Form Panel */}
         <div className="lg:col-span-5 bg-white border-b lg:border-b-0 lg:border-r border-slate-200 flex flex-col">
-          <div className="grid grid-cols-4 border-b border-slate-200">
+          <div className="grid grid-cols-5 border-b border-slate-200">
             {([
               { id: 'event', bn: 'বিবরণ', en: 'Details' },
               { id: 'theme', bn: 'থিম', en: 'Theme' },
+              { id: 'envelope', bn: 'খাম ও অ্যানিম', en: 'Envelope' },
               { id: 'schedule', bn: 'সময়সূচি', en: 'Schedule' },
-              { id: 'venue', bn: 'স্থান ও RSVP', en: 'Venue & RSVP' },
+              { id: 'venue', bn: 'স্থান ও RSVP', en: 'Venue' },
             ] as const).map((tab) => (
               <button
                 key={tab.id}
                 type="button"
                 onClick={() => setSection(tab.id)}
-                className={`py-2.5 text-xs font-medium border-b-2 transition-colors cursor-pointer ${
+                className={`py-2.5 px-1 text-[11px] sm:text-xs font-medium border-b-2 transition-colors cursor-pointer whitespace-nowrap truncate ${
                   section === tab.id
                     ? 'border-[#0F766E] text-[#0F766E] bg-slate-50 font-semibold'
                     : 'border-transparent text-slate-500 hover:text-slate-900'
@@ -226,11 +254,11 @@ export const DigitalBuilderView: React.FC<DigitalBuilderViewProps> = ({
             ))}
           </div>
 
-          <div className="p-5 space-y-4 lg:overflow-y-auto lg:max-h-[76vh] studio-scroll text-xs">
+          <div className="p-4 sm:p-5 space-y-4 lg:overflow-y-auto lg:max-h-[76vh] studio-scroll text-xs">
             {section === 'event' && (
               <>
                 <div>
-                  <label className="font-medium text-slate-700 block mb-1">{isBn ? 'শেয়ারযোগ্য লিংক কোড' : 'Shareable URL Slug'}</label>
+                  <label className="font-medium text-slate-700 block mb-1">{isBn ? 'শেয়ারযোগ্য লিংক কোড (ফুল-স্ক্রিন লিংক)' : 'Shareable Full-Screen URL Slug'}</label>
                   <div className="flex items-center border border-slate-200 rounded-lg overflow-hidden bg-slate-50">
                     <span className="px-2.5 py-2 text-slate-500 border-r border-slate-200 font-mono text-[11px]">/invite/</span>
                     <input
@@ -318,8 +346,8 @@ export const DigitalBuilderView: React.FC<DigitalBuilderViewProps> = ({
             {section === 'theme' && (
               <>
                 <div>
-                  <label className="font-medium text-slate-700 block mb-2">{isBn ? 'কালার প্যালেট' : 'Color Palette'}</label>
-                  <div className="grid grid-cols-1 gap-2">
+                  <label className="font-medium text-slate-700 block mb-2">{isBn ? 'প্রিমিয়াম কালার প্যালেট (৮টি)' : 'Premium Color Palettes (8)'}</label>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                     {THEME_PRESETS.map((p) => (
                       <button
                         key={p.label}
@@ -335,13 +363,26 @@ export const DigitalBuilderView: React.FC<DigitalBuilderViewProps> = ({
                           data.themeBg === p.bg ? 'border-[#0F766E] bg-slate-50' : 'border-slate-200 hover:bg-slate-50'
                         }`}
                       >
-                        <span className="font-medium text-slate-800">{p.label}</span>
-                        <span className="flex items-center gap-1">
-                          <span className="w-5 h-5 rounded border border-slate-200" style={{ backgroundColor: p.bg }} />
-                          <span className="w-5 h-5 rounded border border-slate-200" style={{ backgroundColor: p.accent }} />
+                        <span className="font-medium text-slate-800 truncate">{p.label}</span>
+                        <span className="flex items-center gap-1 shrink-0">
+                          <span className="w-4 h-4 rounded border border-slate-200" style={{ backgroundColor: p.bg }} />
+                          <span className="w-4 h-4 rounded border border-slate-200" style={{ backgroundColor: p.accent }} />
                         </span>
                       </button>
                     ))}
+                  </div>
+                </div>
+
+                <div>
+                  <label className="font-medium text-slate-700 block mb-1">{isBn ? 'কাস্টম অ্যাকসেন্ট রঙ' : 'Custom Accent Color'}</label>
+                  <div className="flex items-center gap-2">
+                    <input
+                      type="color"
+                      value={data.accentColor || '#E8C99B'}
+                      onChange={(e) => update({ accentColor: e.target.value })}
+                      className="w-9 h-8 rounded border border-slate-200 cursor-pointer"
+                    />
+                    <span className="font-mono text-[11px] text-slate-500">{data.accentColor}</span>
                   </div>
                 </div>
 
@@ -390,6 +431,156 @@ export const DigitalBuilderView: React.FC<DigitalBuilderViewProps> = ({
                     </button>
                   )}
                 </div>
+              </>
+            )}
+
+            {section === 'envelope' && (
+              <>
+                <label className="flex items-center justify-between p-3 rounded-lg bg-slate-50 border border-slate-200 cursor-pointer">
+                  <div className="flex items-center gap-2">
+                    <MailOpen className="w-4 h-4 text-[#0F766E]" />
+                    <div>
+                      <p className="font-semibold text-slate-900">
+                        {isBn ? 'ইন্টারঅ্যাক্টিভ খাম ওপেনিং এনিমেশন' : 'Interactive 3D Envelope Reveal'}
+                      </p>
+                      <p className="text-[11px] text-slate-500">
+                        {isBn ? 'অতিথিরা লিংকে ঢুকলেই খাম খুলে আমন্ত্রণ দেখবে' : 'Guests tap to unseal and open the envelope'}
+                      </p>
+                    </div>
+                  </div>
+                  <input
+                    type="checkbox"
+                    checked={Boolean(data.envelopeEnabled)}
+                    onChange={(e) => {
+                      update({ envelopeEnabled: e.target.checked });
+                      if (e.target.checked) {
+                        setPreviewEnvelope(true);
+                        setPreviewKey((k) => k + 1);
+                      } else {
+                        setPreviewEnvelope(false);
+                      }
+                    }}
+                    className="w-4 h-4 accent-[#0F766E]"
+                  />
+                </label>
+
+                <div>
+                  <label className="font-medium text-slate-700 block mb-2">
+                    {isBn ? 'খামের রঙের ডিজাইন (৮টি)' : 'Envelope Color Presets (8)'}
+                  </label>
+                  <div className="grid grid-cols-2 gap-2">
+                    {ENVELOPE_PRESETS.map((env) => {
+                      const active = (data.envelopeColor || ENVELOPE_PRESETS[0].color) === env.color;
+                      return (
+                        <button
+                          key={env.id}
+                          type="button"
+                          onClick={() => {
+                            update({
+                              envelopeEnabled: true,
+                              envelopeColor: env.color,
+                              envelopeFlapColor: env.flapColor,
+                              envelopeAccent: env.accent,
+                              envelopeSealColor: env.sealColor,
+                              envelopeTextColor: env.textColor,
+                            });
+                            setPreviewEnvelope(true);
+                            setPreviewKey((k) => k + 1);
+                          }}
+                          className={`p-2 rounded-lg border flex items-center gap-2 text-left cursor-pointer ${
+                            active ? 'border-[#0F766E] bg-slate-50' : 'border-slate-200 hover:bg-slate-50'
+                          }`}
+                        >
+                          <span
+                            className="w-6 h-6 rounded border border-slate-200 shrink-0 flex items-center justify-center"
+                            style={{ backgroundColor: env.color }}
+                          >
+                            <span
+                              className="w-2.5 h-2.5 rounded-full"
+                              style={{ backgroundColor: env.sealColor }}
+                            />
+                          </span>
+                          <span className="font-medium text-slate-800 truncate">
+                            {isBn ? env.labelBn : env.labelEn}
+                          </span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div>
+                    <label className="font-medium text-slate-700 block mb-1">
+                      {isBn ? 'ওয়াক্স সিলের লেখা (সর্বোচ্চ ৩ অক্ষর)' : 'Wax Seal Monogram'}
+                    </label>
+                    <input
+                      type="text"
+                      maxLength={4}
+                      value={data.envelopeSealText || '♥'}
+                      onChange={(e) => update({ envelopeSealText: e.target.value })}
+                      className="w-full px-3 py-2 rounded-lg border border-slate-200 text-center font-semibold"
+                    />
+                  </div>
+                  <div>
+                    <label className="font-medium text-slate-700 block mb-1">
+                      {isBn ? 'খাম খোলার বার্তা' : 'Envelope Prompt Text'}
+                    </label>
+                    <input
+                      type="text"
+                      value={data.envelopeMessage || ''}
+                      onChange={(e) => update({ envelopeMessage: e.target.value })}
+                      placeholder={isBn ? 'খুলতে সিলটি স্পর্শ করুন' : 'Tap wax seal to open'}
+                      className="w-full px-3 py-2 rounded-lg border border-slate-200"
+                    />
+                  </div>
+                </div>
+
+                <div className="pt-2 border-t border-slate-100">
+                  <label className="font-medium text-slate-700 flex items-center gap-1.5 mb-2">
+                    <Sparkles className="w-3.5 h-3.5 text-[#0F766E]" />
+                    <span>{isBn ? 'আমন্ত্রণ খোলার অ্যানিমেশন স্টাইল' : 'Reveal Animation Style'}</span>
+                  </label>
+                  <div className="grid grid-cols-1 gap-2">
+                    {ANIMATION_PRESETS.map((anim) => {
+                      const active = (data.animationStyle || 'royal-fade') === anim.id;
+                      return (
+                        <button
+                          key={anim.id}
+                          type="button"
+                          onClick={() => {
+                            update({ animationStyle: anim.id as DigitalAnimationStyle });
+                            setPreviewEnvelope(false);
+                            setPreviewKey((k) => k + 1);
+                          }}
+                          className={`p-2.5 rounded-lg border text-left cursor-pointer transition-colors ${
+                            active ? 'border-[#0F766E] bg-teal-50/40' : 'border-slate-200 hover:bg-slate-50'
+                          }`}
+                        >
+                          <div className="font-semibold text-slate-900">
+                            {isBn ? anim.labelBn : anim.labelEn}
+                          </div>
+                          <div className="text-[11px] text-slate-500 mt-0.5">
+                            {isBn ? anim.descBn : anim.descEn}
+                          </div>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                <button
+                  type="button"
+                  onClick={toggleEnvelopePreview}
+                  className="w-full py-2.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-white font-semibold inline-flex items-center justify-center gap-2 cursor-pointer"
+                >
+                  <MailOpen className="w-4 h-4" />
+                  <span>
+                    {previewEnvelope
+                      ? isBn ? 'মূল আমন্ত্রণ পেজ দেখুন' : 'View Opened Invitation'
+                      : isBn ? 'খাম ওপেনিং প্রিভিউ দেখুন' : 'Preview Envelope Opening'}
+                  </span>
+                </button>
               </>
             )}
 
@@ -494,24 +685,48 @@ export const DigitalBuilderView: React.FC<DigitalBuilderViewProps> = ({
 
         {/* Right Live Preview Pane */}
         <div className="lg:col-span-7 p-4 sm:p-6 bg-[#ECEFF2] flex flex-col items-center">
-          <div className="flex items-center gap-1 bg-white p-1 rounded-lg border border-slate-200 mb-4">
+          <div className="flex flex-wrap items-center justify-center gap-2 mb-4">
+            <div className="flex items-center gap-1 bg-white p-1 rounded-lg border border-slate-200">
+              <button
+                type="button"
+                onClick={() => setDevice('mobile')}
+                className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-md text-xs font-medium cursor-pointer ${
+                  device === 'mobile' ? 'bg-slate-900 text-white' : 'text-slate-600'
+                }`}
+              >
+                <Smartphone className="w-3.5 h-3.5" /> Mobile
+              </button>
+              <button
+                type="button"
+                onClick={() => setDevice('desktop')}
+                className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-md text-xs font-medium cursor-pointer ${
+                  device === 'desktop' ? 'bg-slate-900 text-white' : 'text-slate-600'
+                }`}
+              >
+                <Monitor className="w-3.5 h-3.5" /> Desktop
+              </button>
+            </div>
+
             <button
               type="button"
-              onClick={() => setDevice('mobile')}
-              className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-md text-xs font-medium cursor-pointer ${
-                device === 'mobile' ? 'bg-slate-900 text-white' : 'text-slate-600'
+              onClick={toggleEnvelopePreview}
+              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border text-xs font-medium cursor-pointer ${
+                previewEnvelope
+                  ? 'bg-[#0F766E] border-[#0F766E] text-white'
+                  : 'bg-white border-slate-200 text-slate-700 hover:bg-slate-50'
               }`}
             >
-              <Smartphone className="w-3.5 h-3.5" /> Mobile
+              <MailOpen className="w-3.5 h-3.5" />
+              <span>{previewEnvelope ? (isBn ? 'খাম প্রিভিউ চালু' : 'Envelope On') : (isBn ? 'খাম প্রিভিউ' : 'Test Envelope')}</span>
             </button>
+
             <button
               type="button"
-              onClick={() => setDevice('desktop')}
-              className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-md text-xs font-medium cursor-pointer ${
-                device === 'desktop' ? 'bg-slate-900 text-white' : 'text-slate-600'
-              }`}
+              onClick={replayAnimationPreview}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-xs font-medium text-slate-700 cursor-pointer"
             >
-              <Monitor className="w-3.5 h-3.5" /> Desktop
+              <Sparkles className="w-3.5 h-3.5 text-[#0F766E]" />
+              <span>{isBn ? 'রিপ্লে' : 'Replay'}</span>
             </button>
           </div>
 
@@ -521,9 +736,11 @@ export const DigitalBuilderView: React.FC<DigitalBuilderViewProps> = ({
             }`}
           >
             <DigitalInvitationRenderer
+              key={`${project.id}-${previewKey}-${previewEnvelope ? 'env' : 'open'}`}
               data={data}
               lang={lang}
               previewMode
+              forceEnvelope={previewEnvelope}
               shareUrl={liveUrl}
             />
           </div>

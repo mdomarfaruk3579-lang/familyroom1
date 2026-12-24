@@ -7,9 +7,8 @@ import {
   UserCheck, Shield, ChevronDown, ChevronUp, Share2, 
   ExternalLink, Volume2, X, RefreshCw, Star
 } from 'lucide-react';
-import { collection, onSnapshot, query, orderBy } from 'firebase/firestore';
-import { db } from '../firebase';
 import { Member } from '../types';
+import { fetchMembersOnce, readMembersCache } from '../utils/membersCache';
 import { useAuth } from '../AuthContext';
 import { IslamicCgiBackground } from '../components/islamic/IslamicCgiBackground';
 import { defaultMaghfiratDuas, DeceasedRecord } from '../data/islamic/cemeteryData';
@@ -107,33 +106,19 @@ export default function IslamicHub() {
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
-  // Members data from Firestore/cache
-  const [members, setMembers] = useState<Member[]>(() => {
-    try {
-      const cached = localStorage.getItem('family_members_cache');
-      if (cached) return JSON.parse(cached);
-    } catch {}
-    return [];
-  });
+  // Members data from shared cache/Firestore
+  const [members, setMembers] = useState<Member[]>(() => readMembersCache() || []);
 
   useEffect(() => {
-    const q = query(collection(db, 'members'), orderBy('order', 'asc'));
-    const unsub = onSnapshot(
-      q,
-      (snap) => {
-        if (!snap.empty) {
-          const list = snap.docs.map(d => ({ id: d.id, ...d.data() } as Member));
-          setMembers(list);
-          try {
-            localStorage.setItem('family_members_cache', JSON.stringify(list));
-          } catch {}
-        }
-      },
-      () => {
-        // quota limit/offline: keep cached
+    let active = true;
+    fetchMembersOnce({ maxDocs: 250 }).then((list) => {
+      if (active && list.length > 0) {
+        setMembers(list);
       }
-    );
-    return () => unsub();
+    });
+    return () => {
+      active = false;
+    };
   }, []);
 
   // -------------------------------------------------------------

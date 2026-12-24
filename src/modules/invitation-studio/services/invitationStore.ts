@@ -1,3 +1,15 @@
+import {
+  collection,
+  deleteDoc,
+  doc,
+  getDocs,
+  increment,
+  limit,
+  query,
+  setDoc,
+  updateDoc,
+  where,
+} from 'firebase/firestore';
 import { auth, db, storage } from '../../../firebase';
 import { PREMIUM_FONT_PAIRINGS } from '../constants/categories';
 import { RichInvitationTemplate, STARTER_TEMPLATES } from '../constants/templates';
@@ -194,6 +206,198 @@ export function addRsvp(rsvp: Omit<InvitationRsvp, 'id' | 'submittedAt'>): Invit
     // ignore
   }
   return entry;
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// FIRESTORE CLOUD SYNC (Bounded queries, graceful localStorage fallback)
+// ─────────────────────────────────────────────────────────────────────────────
+const DIGITAL_INV_COL = 'digital_invitations';
+const RSVP_COL = 'invitation_rsvps';
+
+function stripUndefined<T extends Record<string, any>>(obj: T): T {
+  const out: Record<string, any> = {};
+  for (const [k, v] of Object.entries(obj)) {
+    if (v === undefined) continue;
+    if (v && typeof v === 'object' && !Array.isArray(v)) {
+      out[k] = stripUndefined(v);
+    } else {
+      out[k] = v;
+    }
+  }
+  return out as T;
+}
+
+/**
+ * Publishes or updates a digital invitation in Firestore so ANY user/device can open /invite/:slug
+ * and Admin can inspect/manage/delete it.
+ */
+export async function syncDigitalInvitationToCloud(project: InvitationProject): Promise<boolean> {
+  if (!db || project.kind !== 'digital' || !project.digitalData || !project.shareSlug) return false;
+  try {
+    // Keep Firestore documents lean: skip oversized inline base64 images > 260 KB
+    const rawCover = project.digitalData.coverImageUrl;
+    const safeCover =
+      rawCover && rawCover.startsWith('data:') && rawCover.length > 260000
+        ? undefined
+        : rawCover;
+
+    const payload = stripUndefined({
+      id: project.id,
+      shareSlug: project.shareSlug.trim().toLowerCase(),
+      title: (project.title || project.digitalData.title || 'Invitation').slice(0, 190),
+      categoryId: project.categoryId || 'general',
+      ownerUid: project.ownerUid || 'guest',
+      ownerName: project.ownerName || 'অতিথি ব্যবহারকারী',
+      ownerEmail: project.ownerEmail || '',
+      status: project.status,
+      eventDate: project.eventDate || project.digitalData.eventDateIso || '',
+      viewCount: typeof project.viewCount === 'number' ? project.viewCount : 0,
+      kind: 'digital',
+      sizePreset: project.sizePreset || '5x7',
+      isFavorite: Boolean(project.isFavorite),
+      templateId: project.templateId || '',
+      digitalData: stripUndefined({
+        ...project.digitalData,
+        coverImageUrl: safeCover,
+      }),
+      createdAt: project.createdAt || new Date().toISOString(),
+      updatedAt: project.updatedAt || new Date().toISOString(),
+    });
+
+    await setDoc(doc(db, DIGITAL_INV_COL, project.id), payload, { merge: true });
+    return true;
+  } catch (err) {
+    console.warn('Firestore digital invitation sync skipped:', err);
+    return false;
+  }
+}
+
+export async function fetchPublishedInvitationBySlug(slug?: string): Promise<InvitationProject | null> {
+  if (!slug) return null;
+  const clean = slug.trim().toLowerCase();
+
+  // Check Firestore first so cross-device shared links always work
+  if (db) {
+    try {
+      const q = query(
+        collection(db, DIGITAL_INV_COL),
+        where('shareSlug', '==', clean),
+        where('status', '==', 'published'),
+        limit(1)
+      );
+      const snap = await getDocs(q);
+      if (!snap.empty) {
+        const d = snap.docs[0].data() as InvitationProject;
+        return { ...d, id: snap.docs[0].id };
+      }
+    } catch (err) {
+      console.warn('Firestore slug lookup fallback to localStorage:', err);
+    }
+  }
+
+  return findPublishedInvitationBySlug(clean);
+}
+
+export async function incrementInvitationView(invitationId: string): Promise<void> {
+  if (!db || !invitationId) return;
+  const sessionKey = `fr_inv_viewed_${invitationId}`;
+  try {
+    if (sessionStorage.getItem(sessionKey)) return;
+    sessionStorage.setItem(sessionKey, '1');
+    await updateDoc(doc(db, DIGITAL_INV_COL, invitationId), {
+      viewCount: increment(1),
+    });
+  } catch {
+    // Non-critical analytics update
+  }
+}
+
+export async function submitPublicRsvp(
+  rsvp: Omit<InvitationRsvp, 'id' | 'submittedAt'>
+): Promise<InvitationRsvp> {
+  const entry = addRsvp(rsvp);
+  if (db) {
+    try {
+      const payload = stripUndefined({
+        id: entry.id,
+        invitationId: entry.invitationId,
+        invitationTitle: entry.invitationTitle || '',
+        shareSlug: entry.shareSlug || '',
+        guestName: entry.guestName.slice(0, 140),
+        phone: (entry.phone || '').slice(0, 38),
+        status: entry.status,
+        guestCount: Math.max(0, Math.min(50, Number(entry.guestCount) || 0)),
+        message: (entry.message || '').slice(0, 950),
+        submittedAt: entry.submittedAt,
+      });
+      await setDoc(doc(db, RSVP_COL, entry.id), payload);
+    } catch (err) {
+      console.warn('Firestore RSVP sync skipped (kept locally):', err);
+    }
+  }
+  return entry;
+}
+
+export async function fetchAllAdminInvitations(): Promise<InvitationProject[]> {
+  const merged = new Map<string, InvitationProject>();
+
+  // Include local public index as fallback
+  const localIdx = readPublicIndex();
+  for (const p of Object.values(localIdx)) {
+    merged.set(p.id, p);
+  }
+
+  if (db) {
+    try {
+      const snap = await getDocs(query(collection(db, DIGITAL_INV_COL), limit(250)));
+      snap.forEach((docSnap) => {
+        const d = docSnap.data() as InvitationProject;
+        merged.set(docSnap.id, { ...d, id: docSnap.id });
+      });
+    } catch (err) {
+      console.warn('Admin fetch invitations fallback to local:', err);
+    }
+  }
+
+  return Array.from(merged.values()).sort((a, b) => (b.updatedAt || '').localeCompare(a.updatedAt || ''));
+}
+
+export async function fetchAllAdminRsvps(): Promise<InvitationRsvp[]> {
+  const merged = new Map<string, InvitationRsvp>();
+  for (const r of loadAllRsvps()) {
+    merged.set(r.id, r);
+  }
+
+  if (db) {
+    try {
+      const snap = await getDocs(query(collection(db, RSVP_COL), limit(500)));
+      snap.forEach((docSnap) => {
+        const d = docSnap.data() as InvitationRsvp;
+        merged.set(docSnap.id, { ...d, id: docSnap.id });
+      });
+    } catch (err) {
+      console.warn('Admin fetch RSVPs fallback to local:', err);
+    }
+  }
+
+  return Array.from(merged.values()).sort((a, b) => (b.submittedAt || '').localeCompare(a.submittedAt || ''));
+}
+
+export async function deleteAdminInvitation(invitationId: string, shareSlug?: string): Promise<void> {
+  if (shareSlug) removeFromPublicIndex(shareSlug);
+  if (db) {
+    await deleteDoc(doc(db, DIGITAL_INV_COL, invitationId));
+  }
+}
+
+export async function deleteAdminRsvp(rsvpId: string): Promise<void> {
+  try {
+    const remaining = loadAllRsvps().filter((r) => r.id !== rsvpId);
+    localStorage.setItem(RSVPS_KEY, JSON.stringify(remaining));
+  } catch {}
+  if (db) {
+    await deleteDoc(doc(db, RSVP_COL, rsvpId));
+  }
 }
 
 export function loadStudioPreferences(): StudioPreferences {
@@ -517,6 +721,15 @@ export function buildDigitalDataFromTemplate(
     mutedColor: tpl.mutedColor,
     fontPairingId: tpl.fontPairingId,
     layoutStyle,
+    animationStyle: 'royal-fade',
+    envelopeEnabled: true,
+    envelopeColor: isDark ? '#0F3D34' : '#E8DCC8',
+    envelopeFlapColor: isDark ? '#0A2E27' : '#DDD0B8',
+    envelopeAccent: tpl.accentColor,
+    envelopeSealColor: isDark ? tpl.accentColor : '#9E2A47',
+    envelopeSealText: '♥',
+    envelopeTextColor: isDark ? '#FFF7E4' : '#3B2F22',
+    envelopeMessage: isBn ? 'খামটি খুলতে সিলের উপর ট্যাপ করুন' : 'Tap the wax seal to open your invitation',
     eyebrow: isBn ? tpl.sampleEyebrowBn : tpl.sampleEyebrowEn,
     title: isBn ? tpl.sampleHeadlineBn : tpl.sampleHeadlineEn,
     subtitle: isBn

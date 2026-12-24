@@ -1,7 +1,8 @@
 import React, { useEffect, useState, useRef } from 'react';
-import { collection, onSnapshot, query, orderBy, addDoc, deleteDoc, doc } from 'firebase/firestore';
+import { collection, getDocs, limit, query, orderBy, addDoc, deleteDoc, doc } from 'firebase/firestore';
 import { db } from '../firebase';
 import { GalleryImage } from '../types';
+import { isQuotaError, notifyQuotaExceeded } from '../utils/membersCache';
 import { Image as ImageIcon, Plus, Trash2, X, Download } from 'lucide-react';
 import { useAuth } from '../AuthContext';
 import { useLanguage } from '../LanguageContext';
@@ -23,32 +24,53 @@ export default function Gallery() {
   }, []);
 
   useEffect(() => {
-    const q = query(collection(db, 'gallery'), orderBy('createdAt', 'desc'));
-    const unsubscribe = onSnapshot(
-      q,
-      (snapshot) => {
-        const data = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as GalleryImage));
-        setPhotos(data);
-        try {
-          localStorage.setItem('family_gallery_cache', JSON.stringify(data));
-        } catch {}
-        setLoading(false);
-      },
-      (error) => {
-        console.warn("Firestore Gallery onSnapshot Notice (quota/offline):", error);
-        try {
-          const cached = localStorage.getItem('family_gallery_cache');
-          if (cached) {
-            setPhotos(JSON.parse(cached));
+    let active = true;
+    const GALLERY_CACHE_KEY = 'family_gallery_cache';
+    const GALLERY_TS_KEY = 'family_gallery_cache_ts';
+    const GALLERY_TTL_MS = 10 * 60 * 1000;
+
+    let hasFreshCache = false;
+    try {
+      const cached = localStorage.getItem(GALLERY_CACHE_KEY);
+      if (cached) {
+        const parsed = JSON.parse(cached);
+        if (Array.isArray(parsed)) {
+          setPhotos(parsed);
+          setLoading(false);
+          const ts = Number(localStorage.getItem(GALLERY_TS_KEY) || 0);
+          if (ts > 0 && Date.now() - ts < GALLERY_TTL_MS) {
+            hasFreshCache = true;
           }
-        } catch {}
-        setLoading(false);
-        if (error?.message?.includes('Quota') || error?.code === 'resource-exhausted') {
-          window.dispatchEvent(new CustomEvent('firestore_quota_exceeded'));
         }
       }
-    );
-    return () => unsubscribe();
+    } catch {}
+
+    if (hasFreshCache) {
+      return () => { active = false; };
+    }
+
+    const q = query(collection(db, 'gallery'), orderBy('createdAt', 'desc'), limit(120));
+    getDocs(q)
+      .then((snapshot) => {
+        if (!active) return;
+        const data = snapshot.docs.map(d => ({ id: d.id, ...d.data() } as GalleryImage));
+        setPhotos(data);
+        try {
+          localStorage.setItem(GALLERY_CACHE_KEY, JSON.stringify(data));
+          localStorage.setItem(GALLERY_TS_KEY, String(Date.now()));
+        } catch {}
+        setLoading(false);
+      })
+      .catch((error) => {
+        if (!active) return;
+        console.warn("Firestore Gallery fetch Notice (quota/offline):", error);
+        setLoading(false);
+        if (isQuotaError(error)) {
+          notifyQuotaExceeded();
+        }
+      });
+
+    return () => { active = false; };
   }, []);
 
   const handleImageUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -95,9 +117,18 @@ export default function Gallery() {
           
           const dataUrl = canvas.toDataURL('image/jpeg', 0.8);
           
-          await addDoc(collection(db, 'gallery'), {
+          const createdAt = Date.now();
+          const docRef = await addDoc(collection(db, 'gallery'), {
             url: dataUrl,
-            createdAt: Date.now()
+            createdAt
+          });
+          setPhotos((prev) => {
+            const updated = [{ id: docRef.id, url: dataUrl, createdAt }, ...prev];
+            try {
+              localStorage.setItem('family_gallery_cache', JSON.stringify(updated));
+              localStorage.setItem('family_gallery_cache_ts', String(Date.now()));
+            } catch {}
+            return updated;
           });
           
           setUploading(false);
@@ -126,6 +157,7 @@ export default function Gallery() {
       const updated = prev.filter(p => p.id !== idToDelete);
       try {
         localStorage.setItem('family_gallery_cache', JSON.stringify(updated));
+        localStorage.setItem('family_gallery_cache_ts', String(Date.now()));
       } catch {}
       return updated;
     });
