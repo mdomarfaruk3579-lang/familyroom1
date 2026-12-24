@@ -1,8 +1,8 @@
 @import "tailwindcss";
 
 @theme {
-  --font-sans: 'Hind Siliguri', 'Plus Jakarta Sans', ui-sans-serif, system-ui, sans-serif;
-  --font-serif: 'Noto Serif Bengali', 'Cormorant Garamond', 'Playfair Display', 'Cinzel', ui-serif, Georgia, serif;
+  --font-sans: 'Anek Bangla', 'Hind Siliguri', 'Plus Jakarta Sans', ui-sans-serif, system-ui, sans-serif;
+  --font-serif: 'Noto Serif Bengali', 'Tiro Bangla', 'Cormorant Garamond', 'Playfair Display', 'Cinzel', ui-serif, Georgia, serif;
 }
 
 :root {
@@ -58,12 +58,32 @@ body.font-en .font-serif {
   font-family: 'Cormorant Garamond', 'Playfair Display', 'Cinzel', Georgia, serif !important;
 }
 
+.font-arabic {
+  font-family: 'Amiri', 'Traditional Arabic', 'Noto Naskh Arabic', serif !important;
+  direction: rtl;
+  line-height: 2.05;
+  font-feature-settings: "liga" 1, "calt" 1;
+}
+
+.font-tiro {
+  font-family: 'Tiro Bangla', 'Noto Serif Bengali', Georgia, serif !important;
+}
+
+.font-anek {
+  font-family: 'Anek Bangla', 'Hind Siliguri', sans-serif !important;
+}
+
+.font-bn-display {
+  font-family: 'Noto Serif Bengali', 'Tiro Bangla', 'Cormorant Garamond', Georgia, serif !important;
+  letter-spacing: -0.005em;
+}
+
 body.font-bn {
-  font-family: 'Hind Siliguri', sans-serif !important;
+  font-family: 'Anek Bangla', 'Hind Siliguri', sans-serif !important;
 }
 
 body.font-bn .font-serif {
-  font-family: 'Noto Serif Bengali', Georgia, serif !important;
+  font-family: 'Noto Serif Bengali', 'Tiro Bangla', Georgia, serif !important;
 }
 
 html, body {
@@ -114,7 +134,7 @@ html::-webkit-scrollbar-thumb:hover, body::-webkit-scrollbar-thumb:hover {
 }
 
 body {
-  font-family: 'Hind Siliguri', sans-serif;
+  font-family: 'Anek Bangla', 'Hind Siliguri', sans-serif;
   background-color: #EBF0F7;
   color: var(--ink-primary);
   max-width: 100%;
