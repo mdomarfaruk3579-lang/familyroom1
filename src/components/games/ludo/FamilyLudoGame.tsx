@@ -657,95 +657,107 @@ export const FamilyLudoGame: React.FC<FamilyLudoGameProps> = ({ onBackToHub }) =
   };
 
   // ----------------------------------------------------
-  // ----------------------------------------------------
   // View 1: Setup & Player Configuration
   // ----------------------------------------------------
   if (!isPlaying) {
     return (
-      <div className="w-full max-w-[520px] mx-auto select-none px-2 pb-6">
-        <div className="rounded-[2rem] bg-[radial-gradient(circle_at_top,#17473C_0%,#0D2B24_62%,#071814_100%)] border border-[#E6C99C]/35 shadow-[0_28px_80px_rgba(7,24,20,0.52)] p-5 sm:p-7 text-white">
-          {/* Top Bar */}
-          <div className="flex items-center justify-between mb-5">
-            <button
-              onClick={onBackToHub}
-              className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#F3DEC0] bg-white/10 hover:bg-white/20 px-3.5 py-1.5 rounded-full border border-white/15 transition cursor-pointer"
-            >
-              <ArrowLeft className="w-3.5 h-3.5" />
-              <span>গেম মেনু</span>
-            </button>
+      <div className="w-full max-w-[540px] mx-auto select-none min-w-0">
+        <div className="flex items-center justify-between gap-2 mb-4">
+          <button
+            type="button"
+            onClick={onBackToHub}
+            className="inline-flex items-center gap-1.5 text-xs sm:text-sm font-medium text-[#0F223A] hover:text-[#0E7C86] py-2 pr-2 transition cursor-pointer shrink-0 whitespace-nowrap"
+          >
+            <ArrowLeft className="w-4 h-4 shrink-0" />
+            <span>গেম মেনু</span>
+          </button>
 
-            <button
-              onClick={handleToggleMute}
-              className="p-2 rounded-full bg-white/10 hover:bg-white/20 border border-white/15 text-[#F3DEC0] cursor-pointer"
-              title={isMuted ? 'সাউন্ড চালু করুন' : 'মিউট করুন'}
-            >
-              {isMuted ? <VolumeX className="w-4 h-4 text-rose-300" /> : <Volume2 className="w-4 h-4 text-emerald-300" />}
-            </button>
-          </div>
+          <button
+            type="button"
+            onClick={handleToggleMute}
+            className="w-9 h-9 inline-flex items-center justify-center rounded-lg bg-white hover:bg-slate-50 border border-slate-200 text-slate-700 cursor-pointer shrink-0"
+            title={isMuted ? 'সাউন্ড চালু করুন' : 'মিউট করুন'}
+            aria-label={isMuted ? 'সাউন্ড চালু করুন' : 'মিউট করুন'}
+          >
+            {isMuted ? (
+              <VolumeX className="w-4 h-4 text-rose-600" />
+            ) : (
+              <Volume2 className="w-4 h-4 text-[#0E7C86]" />
+            )}
+          </button>
+        </div>
 
-          {/* Title */}
-          <div className="text-center mb-6">
-            <p className="text-[10px] font-semibold uppercase tracking-[0.26em] text-[#E6C99C] mb-1.5">
-              Royal Tabletop Lounge
-            </p>
-            <h2 className="text-3xl font-serif font-bold text-[#F7E8D0]">
+        <div className="rounded-2xl bg-white border border-slate-200 shadow-[0_1px_2px_rgba(15,34,58,0.04)] p-4 sm:p-6 min-w-0">
+          <div className="mb-5">
+            <h2 className="text-xl sm:text-2xl font-serif font-bold text-[#0F223A] break-words">
               ফ্যামিলি লুডু
             </h2>
-            <p className="text-xs text-emerald-100/75 mt-1 max-w-sm mx-auto">
-              ২ থেকে ৬ জন পরিবার বা স্মার্ট রোবটের সাথে ক্লাসিক লুডু ও ১০০ ঘরের সাপ লুডু
+            <p className="text-xs sm:text-sm text-slate-600 mt-1 leading-relaxed break-words">
+              ২–৬ জন পরিবার বা স্মার্ট AI-এর সাথে আসল লুডু ও ১০০ ঘরের সাপ লুডু।
             </p>
           </div>
 
           {/* Mode Selector */}
-          <div className="grid grid-cols-2 gap-3 mb-5">
+          <div className="grid grid-cols-2 gap-2.5 mb-5">
             <button
+              type="button"
               onClick={() => setGameMode('classic')}
-              className={`p-4 rounded-2xl border flex flex-col items-center justify-center transition-all cursor-pointer ${
+              className={`p-3.5 rounded-xl border text-left transition-colors cursor-pointer min-w-0 ${
                 gameMode === 'classic'
-                  ? 'border-[#E6C99C] bg-[#E6C99C]/18 shadow-[0_0_24px_rgba(230,201,156,0.2)]'
-                  : 'border-white/12 bg-white/[0.05] hover:bg-white/[0.1]'
+                  ? 'border-[#0E7C86] bg-[#0E7C86]/6'
+                  : 'border-slate-200 bg-slate-50 hover:bg-white'
               }`}
             >
-              <span className="text-2xl mb-1.5">🎲</span>
-              <span className="font-serif font-bold text-sm text-[#F7E8D0]">আসল লুডু</span>
-              <span className="text-[10px] text-emerald-100/65 mt-0.5 text-center">ক্লাসিক ৪ ঘুঁটি (২–৬ জন)</span>
+              <span className="text-xl block mb-1" aria-hidden="true">🎲</span>
+              <span className="font-serif font-bold text-sm text-[#0F223A] block break-words">
+                আসল লুডু
+              </span>
+              <span className="text-[11px] text-slate-500 mt-0.5 block break-words leading-snug">
+                ৪ ঘুঁটি · ২–৬ জন
+              </span>
             </button>
 
             <button
+              type="button"
               onClick={() => setGameMode('snakes')}
-              className={`p-4 rounded-2xl border flex flex-col items-center justify-center transition-all cursor-pointer ${
+              className={`p-3.5 rounded-xl border text-left transition-colors cursor-pointer min-w-0 ${
                 gameMode === 'snakes'
-                  ? 'border-[#E6C99C] bg-[#E6C99C]/18 shadow-[0_0_24px_rgba(230,201,156,0.2)]'
-                  : 'border-white/12 bg-white/[0.05] hover:bg-white/[0.1]'
+                  ? 'border-[#0E7C86] bg-[#0E7C86]/6'
+                  : 'border-slate-200 bg-slate-50 hover:bg-white'
               }`}
             >
-              <span className="text-2xl mb-1.5">🐍</span>
-              <span className="font-serif font-bold text-sm text-[#F7E8D0]">সাপ লুডু</span>
-              <span className="text-[10px] text-emerald-100/65 mt-0.5 text-center">১–১০০ সাপ ও কাঠের মই</span>
+              <span className="text-xl block mb-1" aria-hidden="true">🐍</span>
+              <span className="font-serif font-bold text-sm text-[#0F223A] block break-words">
+                সাপ লুডু
+              </span>
+              <span className="text-[11px] text-slate-500 mt-0.5 block break-words leading-snug">
+                ১–১০০ সাপ ও মই
+              </span>
             </button>
           </div>
 
           {/* Player Count */}
-          <div className="rounded-2xl bg-black/25 border border-white/10 p-4 mb-5">
-            <div className="flex items-center justify-between mb-3">
-              <label className="text-[11px] font-bold text-[#F3DEC0] uppercase tracking-wider flex items-center gap-1.5">
-                <Users className="w-3.5 h-3.5 text-[#E6C99C]" />
+          <div className="rounded-xl bg-slate-50 border border-slate-200 p-3.5 sm:p-4 mb-5 min-w-0">
+            <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
+              <span className="text-xs font-semibold text-[#0F223A] flex items-center gap-1.5">
+                <Users className="w-3.5 h-3.5 text-[#0E7C86] shrink-0" />
                 <span>খেলোয়াড় সংখ্যা</span>
-              </label>
-              <span className="text-[11px] text-emerald-100/70">
+              </span>
+              <span className="text-xs text-slate-500">
                 {playerCount <= 4 ? 'স্ট্যান্ডার্ড বোর্ড' : 'স্টার বোর্ড'}
               </span>
             </div>
 
-            <div className="flex gap-1.5 justify-center mb-3.5">
+            <div className="grid grid-cols-5 gap-1.5 mb-3.5">
               {[2, 3, 4, 5, 6].map((count) => (
                 <button
                   key={count}
+                  type="button"
                   onClick={() => setPlayerCount(count)}
-                  className={`flex-1 py-2 rounded-xl font-bold text-xs border transition-all cursor-pointer ${
+                  className={`min-h-[38px] rounded-lg font-semibold text-xs border transition-colors cursor-pointer whitespace-nowrap ${
                     playerCount === count
-                      ? 'bg-[#E6C99C] text-[#0D2B24] border-[#E6C99C]'
-                      : 'bg-white/[0.06] hover:bg-white/[0.12] text-emerald-100/80 border-white/10'
+                      ? 'bg-[#0F223A] text-white border-[#0F223A]'
+                      : 'bg-white hover:bg-slate-100 text-slate-700 border-slate-200'
                   }`}
                 >
                   {count} জন
@@ -753,44 +765,59 @@ export const FamilyLudoGame: React.FC<FamilyLudoGameProps> = ({ onBackToHub }) =
               ))}
             </div>
 
-            <div className="flex flex-col gap-2 max-h-[32vh] overflow-y-auto pr-1">
+            <div className="flex flex-col gap-2 max-h-[34vh] overflow-y-auto pr-0.5">
               {players.map((p, idx) => {
                 const config = COLOR_CONFIGS[p.color] || COLOR_CONFIGS.red;
                 return (
                   <div
                     key={p.id}
-                    className="p-2 rounded-xl border border-white/10 bg-white/[0.06] flex items-center justify-between gap-2"
+                    className="p-2 rounded-xl border border-slate-200 bg-white flex flex-wrap sm:flex-nowrap items-center justify-between gap-2 min-w-0"
                   >
-                    <div className="flex items-center gap-2.5 flex-1 min-w-0">
-                      <span className="w-4 h-4 rounded-full shrink-0 ring-2 ring-white/40" style={{ backgroundColor: config.hex }} />
+                    <div className="flex items-center gap-2 flex-1 min-w-[140px]">
+                      <span
+                        className="w-3.5 h-3.5 rounded-full shrink-0 border border-black/15"
+                        style={{ backgroundColor: config.hex }}
+                      />
                       <input
                         type="text"
                         value={p.name}
                         onChange={(e) => {
                           const newName = e.target.value;
-                          setPlayers((prev) => prev.map((pl, i) => (i === idx ? { ...pl, name: newName } : pl)));
+                          setPlayers((prev) =>
+                            prev.map((pl, i) => (i === idx ? { ...pl, name: newName } : pl))
+                          );
                         }}
-                        className="text-xs font-semibold bg-black/25 px-2.5 py-1.5 rounded-lg border border-white/12 text-white focus:outline-none focus:border-[#E6C99C] w-full max-w-[180px]"
+                        className="text-xs font-medium bg-slate-50 px-2.5 min-h-[36px] rounded-lg border border-slate-200 text-[#0F223A] focus:outline-none focus:border-[#0E7C86] focus:bg-white w-full min-w-0"
                       />
                     </div>
 
-                    <div className="flex items-center gap-1 shrink-0 bg-black/30 p-0.5 rounded-lg border border-white/10">
+                    <div className="flex items-center gap-1 shrink-0 bg-slate-100 p-0.5 rounded-lg border border-slate-200 ml-auto">
                       <button
-                        onClick={() => setPlayers((prev) => prev.map((pl, i) => (i === idx ? { ...pl, isAi: false } : pl)))}
-                        className={`flex items-center gap-1 px-2 py-1 rounded-md text-[10px] font-bold transition cursor-pointer ${
-                          !p.isAi ? 'bg-[#E6C99C] text-[#0D2B24]' : 'text-emerald-100/60 hover:text-white'
+                        type="button"
+                        onClick={() =>
+                          setPlayers((prev) =>
+                            prev.map((pl, i) => (i === idx ? { ...pl, isAi: false } : pl))
+                          )
+                        }
+                        className={`inline-flex items-center gap-1 px-2.5 min-h-[30px] rounded-md text-[11px] font-semibold transition cursor-pointer whitespace-nowrap ${
+                          !p.isAi ? 'bg-white text-[#0F223A] shadow-2xs' : 'text-slate-500 hover:text-[#0F223A]'
                         }`}
                       >
-                        <User className="w-3 h-3" />
+                        <User className="w-3 h-3 shrink-0" />
                         <span>মানব</span>
                       </button>
                       <button
-                        onClick={() => setPlayers((prev) => prev.map((pl, i) => (i === idx ? { ...pl, isAi: true } : pl)))}
-                        className={`flex items-center gap-1 px-2 py-1 rounded-md text-[10px] font-bold transition cursor-pointer ${
-                          p.isAi ? 'bg-emerald-500 text-white' : 'text-emerald-100/60 hover:text-white'
+                        type="button"
+                        onClick={() =>
+                          setPlayers((prev) =>
+                            prev.map((pl, i) => (i === idx ? { ...pl, isAi: true } : pl))
+                          )
+                        }
+                        className={`inline-flex items-center gap-1 px-2.5 min-h-[30px] rounded-md text-[11px] font-semibold transition cursor-pointer whitespace-nowrap ${
+                          p.isAi ? 'bg-[#0E7C86] text-white' : 'text-slate-500 hover:text-[#0F223A]'
                         }`}
                       >
-                        <Bot className="w-3 h-3" />
+                        <Bot className="w-3 h-3 shrink-0" />
                         <span>AI</span>
                       </button>
                     </div>
@@ -800,15 +827,14 @@ export const FamilyLudoGame: React.FC<FamilyLudoGameProps> = ({ onBackToHub }) =
             </div>
           </div>
 
-          <motion.button
-            whileHover={{ scale: 1.015 }}
-            whileTap={{ scale: 0.985 }}
+          <button
+            type="button"
             onClick={handleStartGame}
-            className="w-full py-3.5 rounded-full bg-gradient-to-r from-[#E6C99C] via-[#F2DCB5] to-[#D4AF6A] text-[#0D2B24] font-serif font-bold text-base shadow-xl flex items-center justify-center gap-2 cursor-pointer"
+            className="w-full min-h-[46px] rounded-xl bg-[#0F223A] hover:bg-[#0E7C86] text-white font-semibold text-sm flex items-center justify-center gap-2 transition-colors cursor-pointer"
           >
-            <Play className="w-5 h-5 fill-[#0D2B24]" />
+            <Play className="w-4 h-4 fill-current shrink-0" />
             <span>খেলা শুরু করুন</span>
-          </motion.button>
+          </button>
         </div>
       </div>
     );
@@ -820,93 +846,96 @@ export const FamilyLudoGame: React.FC<FamilyLudoGameProps> = ({ onBackToHub }) =
   const activeColorConfig = COLOR_CONFIGS[activePlayer.color] || COLOR_CONFIGS.red;
 
   return (
-    <div className="w-full max-w-[460px] sm:max-w-[510px] mx-auto flex flex-col items-center select-none px-1.5 pb-6">
-      <div className="w-full rounded-[2rem] bg-[radial-gradient(circle_at_top,#17473C_0%,#0D2B24_66%,#071814_100%)] border border-[#E6C99C]/35 shadow-[0_28px_80px_rgba(7,24,20,0.48)] p-3 sm:p-4 text-white">
+    <div className="w-full max-w-[500px] mx-auto flex flex-col items-center select-none min-w-0">
+      <div className="w-full rounded-2xl bg-white border border-slate-200 shadow-[0_1px_2px_rgba(15,34,58,0.04)] p-3 sm:p-4 min-w-0">
         {/* Top Header */}
-        <div className="w-full flex items-center justify-between mb-2.5 px-0.5">
+        <div className="w-full flex items-center justify-between gap-2 mb-3">
           <button
+            type="button"
             onClick={() => setIsPlaying(false)}
-            className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#F3DEC0] bg-white/10 hover:bg-white/20 px-3 py-1 rounded-full border border-white/15 transition cursor-pointer"
+            className="inline-flex items-center gap-1.5 text-xs font-medium text-slate-600 hover:text-[#0F223A] py-1.5 pr-2 transition cursor-pointer shrink-0 whitespace-nowrap"
           >
-            <ArrowLeft className="w-3.5 h-3.5" />
+            <ArrowLeft className="w-4 h-4 shrink-0" />
             <span>সেটিংস</span>
           </button>
 
           <div className="flex items-center gap-2">
-            <span className="text-[11px] font-serif font-bold px-2.5 py-0.5 bg-[#E6C99C]/20 text-[#F7E8D0] rounded-full border border-[#E6C99C]/35">
-              {gameMode === 'classic' ? '🎲 আসল লুডু' : '🐍 সাপ লুডু'}
+            <span className="text-xs font-semibold text-[#0F223A] whitespace-nowrap">
+              {gameMode === 'classic' ? 'আসল লুডু' : 'সাপ লুডু'}
             </span>
             <button
+              type="button"
               onClick={handleToggleMute}
-              className="p-1.5 rounded-full bg-white/10 hover:bg-white/20 border border-white/15 text-[#F3DEC0] cursor-pointer"
+              className="w-8 h-8 inline-flex items-center justify-center rounded-lg bg-slate-50 hover:bg-slate-100 border border-slate-200 text-slate-700 cursor-pointer shrink-0"
+              title={isMuted ? 'সাউন্ড চালু করুন' : 'মিউট করুন'}
+              aria-label={isMuted ? 'সাউন্ড চালু করুন' : 'মিউট করুন'}
             >
-              {isMuted ? <VolumeX className="w-3.5 h-3.5 text-rose-300" /> : <Volume2 className="w-3.5 h-3.5 text-emerald-300" />}
+              {isMuted ? (
+                <VolumeX className="w-3.5 h-3.5 text-rose-600" />
+              ) : (
+                <Volume2 className="w-3.5 h-3.5 text-[#0E7C86]" />
+              )}
             </button>
           </div>
         </div>
 
         {/* Live Mini Scoreboard Strip */}
-        <div className="w-full flex items-center gap-1.5 overflow-x-auto pb-1 mb-2.5">
+        <div className="w-full grid grid-cols-2 sm:grid-cols-3 gap-1.5 mb-3">
           {players.map((p, idx) => {
             const c = COLOR_CONFIGS[p.color] || COLOR_CONFIGS.red;
             const isActive = idx === activePlayerIndex;
             const metric =
               gameMode === 'classic'
                 ? `${classicTokens.filter((t) => t.playerId === p.id && t.hasFinished).length}/4`
-                : `#${snakePositions[p.id] || 1}`;
+                : `${snakePositions[p.id] || 1}`;
             return (
               <div
                 key={p.id}
-                className={`flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[10px] shrink-0 border transition ${
+                className={`flex items-center justify-between gap-1.5 px-2.5 py-1.5 rounded-lg text-[11px] border min-w-0 ${
                   isActive
-                    ? 'bg-white/20 border-[#E6C99C] text-white font-bold shadow-sm'
-                    : 'bg-black/25 border-white/10 text-emerald-100/70'
+                    ? 'bg-[#0E7C86]/6 border-[#0E7C86] text-[#0F223A] font-semibold'
+                    : 'bg-slate-50 border-slate-200 text-slate-600'
                 }`}
               >
-                <span className="w-2.5 h-2.5 rounded-full shrink-0" style={{ backgroundColor: c.hex }} />
-                <span className="max-w-[68px] truncate">{p.name.split(' (')[0]}</span>
-                <span className="font-mono text-[#E6C99C]">{metric}</span>
+                <div className="flex items-center gap-1.5 min-w-0">
+                  <span
+                    className="w-2.5 h-2.5 rounded-full shrink-0"
+                    style={{ backgroundColor: c.hex }}
+                  />
+                  <span className="truncate min-w-0">{p.name.split(' (')[0]}</span>
+                </div>
+                <span className="font-mono font-semibold tabular-nums shrink-0">{metric}</span>
               </div>
             );
           })}
         </div>
 
         {/* Turn Banner with Integrated 3D Cube Dice */}
-        <div className="w-full mb-3 p-2.5 rounded-2xl bg-white/95 text-[#0F223A] border border-[#E6C99C]/70 shadow-lg flex items-center justify-between gap-2 relative overflow-hidden">
-          <div
-            className="absolute -top-10 -left-10 w-24 h-24 rounded-full blur-xl opacity-25 pointer-events-none"
-            style={{ backgroundColor: activeColorConfig.hex }}
-          />
-          <div className="flex items-center gap-2 relative z-10 min-w-0 flex-1">
+        <div className="w-full mb-3 p-3 rounded-xl bg-slate-50 border border-slate-200 flex items-center justify-between gap-3 min-w-0">
+          <div className="flex items-start gap-2.5 min-w-0 flex-1">
             <div
-              className="w-9 h-9 rounded-xl flex items-center justify-center text-white font-bold text-sm shadow-md ring-1 ring-white shrink-0"
+              className="w-9 h-9 rounded-lg flex items-center justify-center text-white font-bold text-sm shrink-0"
               style={{ backgroundColor: activeColorConfig.hex }}
             >
               {activePlayer.name ? activePlayer.name.slice(0, 1) : '১'}
             </div>
             <div className="min-w-0 flex-1">
-              <div className="flex items-center gap-1.5 flex-wrap">
-                <h4 className="font-serif font-bold text-xs sm:text-sm text-[#0F223A] truncate max-w-[125px] sm:max-w-[165px]">
+              <div className="flex items-baseline gap-1.5 flex-wrap">
+                <h4 className="font-serif font-bold text-sm text-[#0F223A] break-words leading-snug">
                   {activePlayer.name}
                 </h4>
-                <span className={`text-[9px] font-bold px-1.5 py-0.2 rounded-full shrink-0 ${
-                  activePlayer.isAi ? 'bg-stone-100 text-stone-600' : 'bg-emerald-100 text-emerald-800'
-                }`}>
-                  {activePlayer.isAi ? 'AI' : 'আপনি'}
+                <span className="text-[11px] text-slate-500 whitespace-nowrap">
+                  {activePlayer.isAi ? '· AI' : '· আপনি'}
+                  {diceValue ? ` · ${diceValue} ঘর` : ''}
                 </span>
-                {diceValue && (
-                  <span className="text-[10px] font-bold px-1.5 py-0.2 rounded-full bg-amber-400 text-stone-950 font-mono shrink-0">
-                    {diceValue} ঘর
-                  </span>
-                )}
               </div>
-              <p className="text-[10px] text-stone-600 truncate mt-0.5 font-medium">
+              <p className="text-xs text-slate-600 break-words leading-snug mt-0.5">
                 {eventLog}
               </p>
             </div>
           </div>
 
-          <div className="shrink-0 relative z-10 pl-1">
+          <div className="shrink-0">
             <ThreeDDice
               value={diceValue}
               isRolling={isRolling}
@@ -917,66 +946,68 @@ export const FamilyLudoGame: React.FC<FamilyLudoGameProps> = ({ onBackToHub }) =
           </div>
         </div>
 
-      {/* Board Rendering */}
-      {gameMode === 'classic' ? (
-        <ClassicLudoBoard
-          players={players}
-          tokens={classicTokens}
-          activePlayer={activePlayer}
-          diceValue={diceValue}
-          canMove={hasRolled && !isMovingStep && isHumanTurn}
-          onTokenClick={handleHumanTokenClick}
-          movableTokenIds={movableTokenIds}
-        />
-      ) : (
-        <SnakesLaddersBoard
-          players={players}
-          positions={snakePositions}
-          activePlayer={activePlayer}
-          lastClimbOrBite={lastClimbOrBite}
-          diceValue={diceValue}
-          pendingHumanMove={pendingHumanMove && isHumanTurn}
-          onHumanMoveClick={handleHumanSnakesMoveClick}
-          targetTile={targetTile}
-        />
-      )}
+        {/* Board Rendering */}
+        {gameMode === 'classic' ? (
+          <ClassicLudoBoard
+            players={players}
+            tokens={classicTokens}
+            activePlayer={activePlayer}
+            diceValue={diceValue}
+            canMove={hasRolled && !isMovingStep && isHumanTurn}
+            onTokenClick={handleHumanTokenClick}
+            movableTokenIds={movableTokenIds}
+          />
+        ) : (
+          <SnakesLaddersBoard
+            players={players}
+            positions={snakePositions}
+            activePlayer={activePlayer}
+            lastClimbOrBite={lastClimbOrBite}
+            diceValue={diceValue}
+            pendingHumanMove={pendingHumanMove && isHumanTurn}
+            onHumanMoveClick={handleHumanSnakesMoveClick}
+            targetTile={targetTile}
+          />
+        )}
       </div>
 
-      {/* Winner Celebration Modal */}
+      {/* Winner Modal */}
       <AnimatePresence>
         {winner && (
-          <div className="fixed inset-0 z-50 bg-black/78 flex items-center justify-center p-4">
+          <div className="fixed inset-0 z-50 bg-[#0F223A]/55 flex items-center justify-center p-4">
             <motion.div
-              initial={{ scale: 0.8, opacity: 0 }}
+              initial={{ scale: 0.94, opacity: 0 }}
               animate={{ scale: 1, opacity: 1 }}
-              exit={{ scale: 0.8, opacity: 0 }}
-              className="bg-white rounded-3xl p-6 sm:p-8 max-w-sm w-full text-center border-2 border-amber-400 shadow-2xl"
+              exit={{ scale: 0.94, opacity: 0 }}
+              className="bg-white rounded-2xl p-6 max-w-sm w-full text-center border border-slate-200 shadow-xl"
             >
-              <div className="w-16 h-16 rounded-full bg-gradient-to-tr from-amber-300 to-yellow-200 border-2 border-amber-500 mx-auto flex items-center justify-center text-3xl shadow-lg mb-3">
-                🏆
-              </div>
-              <h3 className="text-2xl font-serif font-bold text-[#1A3636] mb-1">
+              <div className="text-4xl mb-2" aria-hidden="true">🏆</div>
+              <h3 className="text-2xl font-serif font-bold text-[#0F223A] mb-1 break-words">
                 অভিনন্দন!
               </h3>
-              <p className="text-base font-bold text-amber-700 mb-2">
-                {winner.name} বিজয়ী হয়েছেন!
+              <p className="text-base font-semibold text-[#0E7C86] mb-1.5 break-words">
+                {winner.name} বিজয়ী হয়েছেন
               </p>
-              <p className="text-xs text-stone-500 mb-6">
-                {gameMode === 'classic' ? '৪টি ঘুঁটি সফলভাবে হোমে পৌঁছেছেন।' : '১০০তম ঘরে সবার আগে পৌঁছে জয় অর্জন করেছেন।'}
+              <p className="text-xs text-slate-600 mb-6 break-words">
+                {gameMode === 'classic'
+                  ? '৪টি ঘুঁটি সফলভাবে হোমে পৌঁছেছে।'
+                  : '১০০তম ঘরে সবার আগে পৌঁছেছেন।'}
               </p>
 
-              <div className="flex gap-2">
+              <div className="flex gap-2.5">
                 <button
+                  type="button"
                   onClick={handleStartGame}
-                  className="flex-1 py-2.5 rounded-xl bg-amber-400 hover:bg-amber-500 text-stone-900 font-bold text-xs sm:text-sm shadow-xs transition cursor-pointer"
+                  className="flex-1 min-h-[42px] rounded-xl bg-[#0F223A] hover:bg-[#0E7C86] text-white font-semibold text-xs sm:text-sm transition cursor-pointer"
                 >
                   আবার খেলুন
                 </button>
                 <button
+                  type="button"
                   onClick={() => setIsPlaying(false)}
-                  className="flex-1 py-2.5 rounded-xl bg-stone-100 hover:bg-stone-200 text-stone-800 font-bold text-xs sm:text-sm transition cursor-pointer"
+                  className="flex-1 min-h-[42px] rounded-xl bg-slate-100 hover:bg-slate-200 text-[#0F223A] font-semibold text-xs sm:text-sm transition cursor-pointer"
                 >
-                  সেটিংস পরিবর্তন
+                  সেটিংস
                 </button>
               </div>
             </motion.div>

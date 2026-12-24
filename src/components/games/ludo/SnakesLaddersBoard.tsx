@@ -66,118 +66,63 @@ export const SnakesLaddersBoard: React.FC<SnakesLaddersBoardProps> = ({
   const snakes = SNAKES_AND_LADDERS.filter(s => s.type === 'snake');
 
   return (
-    <div className="w-full max-w-[430px] sm:max-w-[480px] mx-auto bg-gradient-to-b from-[#F7F3EA] to-[#EFE8DA] p-2 sm:p-3 rounded-3xl border-2 border-[#D6BD98] shadow-2xl select-none relative">
-      
-      {/* Dramatic Cinematic Snake Bite / Ladder Climb Animation Modal */}
+    <div
+      className="w-full max-w-[430px] sm:max-w-[480px] mx-auto p-2 sm:p-3 rounded-2xl border border-[#8c5d30]/70 select-none relative"
+      style={{
+        background: 'linear-gradient(145deg, #5c3416 0%, #3b1e0a 55%, #271205 100%)',
+        boxShadow: '0 18px 34px -12px rgba(15, 23, 42, 0.45), inset 0 1px 1px rgba(255, 224, 178, 0.25)',
+      }}
+    >
+      {/* Bite / Climb Overlay */}
       <AnimatePresence>
         {showCinematic && lastClimbOrBite && (
           <motion.div
-            initial={{ opacity: 0, scale: 0.8 }}
-            animate={{ opacity: 1, scale: 1 }}
-            exit={{ opacity: 0, scale: 0.9 }}
-            transition={{ duration: 0.25 }}
-            className="absolute inset-0 z-50 rounded-3xl bg-stone-950/92 flex flex-col items-center justify-center p-6 text-center shadow-2xl overflow-hidden"
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 0.2 }}
+            className="absolute inset-0 z-50 rounded-2xl bg-[#0F223A]/92 flex flex-col items-center justify-center p-5 text-center"
           >
-            {lastClimbOrBite.type === 'snake' ? (
-              <div className="flex flex-col items-center">
-                {/* Animated Striking Realistic Snake */}
-                <motion.div
-                  animate={{
-                    scale: [1, 1.25, 1.15],
-                    rotate: [0, -10, 8, -4, 0],
-                  }}
-                  transition={{ duration: 0.8, ease: 'easeOut' }}
-                  className="relative mb-3 flex items-center justify-center"
-                >
-                  {/* Glowing snake aura */}
-                  <div className="absolute inset-0 bg-rose-600/30 blur-xl rounded-full scale-150 animate-pulse" />
-                  <span className="text-6xl sm:text-7xl filter drop-shadow-[0_4px_16px_rgba(225,29,72,0.8)]">
-                    🐍
-                  </span>
-                </motion.div>
-
-                <motion.div
-                  initial={{ y: 20, opacity: 0 }}
-                  animate={{ y: 0, opacity: 1 }}
-                  transition={{ delay: 0.15 }}
-                >
-                  <span className="px-3 py-1 rounded-full text-xs font-bold bg-rose-500 text-white uppercase tracking-wider shadow-md mb-2 inline-block">
-                    সাপের ছোবল! ⚡
-                  </span>
-                  <h3 className="text-lg sm:text-xl font-serif font-bold text-rose-200 mt-1 max-w-xs leading-snug">
-                    {lastClimbOrBite.text}
-                  </h3>
-                  <p className="text-xs text-stone-300 mt-1 italic">
-                    সাপের লেজ বেয়ে নিচে নেমে গেল ঘুঁটি!
-                  </p>
-                </motion.div>
-              </div>
-            ) : (
-              <div className="flex flex-col items-center">
-                {/* Animated Golden Ascension Ladder */}
-                <motion.div
-                  animate={{
-                    y: [10, -10, 0],
-                    scale: [0.9, 1.15, 1],
-                  }}
-                  transition={{ duration: 0.8, ease: 'easeOut' }}
-                  className="relative mb-3 flex items-center justify-center"
-                >
-                  <div className="absolute inset-0 bg-amber-400/30 blur-xl rounded-full scale-150 animate-pulse" />
-                  <span className="text-6xl sm:text-7xl filter drop-shadow-[0_4px_16px_rgba(217,119,6,0.8)]">
-                    🪜
-                  </span>
-                </motion.div>
-
-                <motion.div
-                  initial={{ y: 20, opacity: 0 }}
-                  animate={{ y: 0, opacity: 1 }}
-                  transition={{ delay: 0.15 }}
-                >
-                  <span className="px-3 py-1 rounded-full text-xs font-bold bg-emerald-500 text-white uppercase tracking-wider shadow-md mb-2 inline-block">
-                    পারিবারিক মই বেয়ে আরোহণ! ✨
-                  </span>
-                  <h3 className="text-lg sm:text-xl font-serif font-bold text-amber-200 mt-1 max-w-xs leading-snug">
-                    {lastClimbOrBite.text}
-                  </h3>
-                  <p className="text-xs text-stone-300 mt-1 italic">
-                    মইয়ের প্রতিটি ধাপে রয়েছে পরিবারের সুশিক্ষা ও দোয়া!
-                  </p>
-                </motion.div>
-              </div>
-            )}
+            <div className="text-5xl mb-2" aria-hidden="true">
+              {lastClimbOrBite.type === 'snake' ? '🐍' : '🪜'}
+            </div>
+            <span
+              className={`text-xs font-semibold mb-1.5 ${
+                lastClimbOrBite.type === 'snake' ? 'text-rose-300' : 'text-emerald-300'
+              }`}
+            >
+              {lastClimbOrBite.type === 'snake' ? 'সাপের ছোবল!' : 'মই বেয়ে উপরে!'}
+            </span>
+            <h3 className="text-base sm:text-lg font-serif font-bold text-white max-w-xs leading-snug break-words">
+              {lastClimbOrBite.text}
+            </h3>
           </motion.div>
         )}
       </AnimatePresence>
 
-      {/* Prominent Human Move Action Banner (Ensures Human explicitly triggers move) */}
+      {/* Human Move CTA */}
       {pendingHumanMove && targetTile && diceValue && (
-        <motion.button
-          initial={{ scale: 0.95, opacity: 0 }}
-          animate={{ scale: [1, 1.025, 1], opacity: 1 }}
-          transition={{ scale: { repeat: Infinity, duration: 1.2 } }}
+        <button
+          type="button"
           onClick={onHumanMoveClick}
-          className="w-full mb-3 p-3 rounded-2xl bg-gradient-to-r from-amber-400 via-yellow-300 to-amber-400 text-stone-950 font-bold border-2 border-amber-500 shadow-md flex items-center justify-between cursor-pointer active:scale-95 transition-transform"
+          className="w-full mb-2.5 p-3 rounded-xl bg-[#0E7C86] hover:bg-[#0B6670] text-white font-semibold flex flex-wrap items-center justify-between gap-2 cursor-pointer transition-colors"
         >
-          <div className="flex items-center gap-2">
-            <span className="text-2xl">🏃</span>
-            <div className="text-left">
-              <span className="text-xs sm:text-sm font-extrabold block">
-                ঘুঁটি {diceValue} ঘর এগিয়ে নিন!
-              </span>
-              <span className="text-[10px] sm:text-[11px] text-amber-950/80 font-mono">
-                ঘর {positions[activePlayer.id] || 1} ➔ ঘর {targetTile} (+{diceValue} ঘর চাল)
-              </span>
-            </div>
+          <div className="text-left min-w-0">
+            <span className="text-xs sm:text-sm block break-words">
+              ঘুঁটি {diceValue} ঘর এগিয়ে নিন
+            </span>
+            <span className="text-[11px] text-white/85 font-mono block">
+              ঘর {positions[activePlayer.id] || 1} → ঘর {targetTile}
+            </span>
           </div>
-          <span className="px-3.5 py-1.5 bg-stone-950 text-amber-300 rounded-xl text-xs font-bold shadow-xs">
-            ট্যাপ করুন ➔
+          <span className="px-3 py-1.5 bg-white text-[#0F223A] rounded-lg text-xs font-semibold shrink-0 whitespace-nowrap">
+            এগিয়ে নিন
           </span>
-        </motion.button>
+        </button>
       )}
 
       {/* Main 100-tile Board Canvas with SVG Overlay */}
-      <div className="relative aspect-square w-full rounded-2xl bg-[#FFFDF9] border-2 border-stone-800 shadow-inner overflow-hidden">
+      <div className="relative aspect-square w-full rounded-xl bg-[#FAF3E3] border-2 border-[#c69c5d] shadow-[inset_0_2px_10px_rgba(59,30,10,0.28)] overflow-hidden">
         
         {/* 1. Underlying 10x10 Grid Tiles */}
         <div className="absolute inset-0 grid grid-cols-10 grid-rows-10">
@@ -471,12 +416,18 @@ export const SnakesLaddersBoard: React.FC<SnakesLaddersBoardProps> = ({
               >
                 <div
                   title={`${p.name || `খেলোয়াড় ${pIdx + 1}`} (ঘর ${tileNum})`}
-                  className={`w-4 h-4 sm:w-6 sm:h-6 rounded-full flex items-center justify-center font-bold text-[8px] sm:text-[10px] text-white shadow-md border-2 border-white transition-transform ${
-                    isTurn ? 'ring-2 ring-amber-400 ring-offset-1 z-30' : 'z-20'
+                  className={`relative w-5 h-5 sm:w-6 sm:h-6 rounded-full flex items-center justify-center font-bold text-[8px] sm:text-[10px] text-white border border-white/80 transition-transform ${
+                    isTurn ? 'ring-2 ring-amber-300 ring-offset-1 ring-offset-amber-950/30 z-30' : 'z-20'
                   }`}
-                  style={{ backgroundColor: config.hex }}
+                  style={{
+                    background: `radial-gradient(circle at 32% 24%, #ffffff 0%, ${config.lightHex} 24%, ${config.hex} 64%, ${config.darkHex} 100%)`,
+                    boxShadow: '0 3px 6px rgba(0,0,0,0.5), inset 0 -2px 4px rgba(0,0,0,0.35), inset 0 2px 2px rgba(255,255,255,0.6)',
+                  }}
                 >
-                  {p.name ? p.name.slice(0, 1) : String(pIdx + 1)}
+                  <span className="absolute top-[10%] left-[20%] w-[28%] h-[22%] rounded-full bg-white/80 pointer-events-none" />
+                  <span className="relative z-10 drop-shadow-[0_1px_1px_rgba(0,0,0,0.85)]">
+                    {p.name ? p.name.slice(0, 1) : String(pIdx + 1)}
+                  </span>
                 </div>
               </motion.div>
             );
@@ -486,15 +437,13 @@ export const SnakesLaddersBoard: React.FC<SnakesLaddersBoardProps> = ({
       </div>
 
       {/* Players Progress Summary Strip */}
-      <div className="mt-3 p-2.5 sm:p-3 bg-white rounded-2xl border border-stone-200 shadow-2xs">
-        <div className="flex items-center justify-between text-xs font-bold text-stone-700 mb-2">
-          <span>খেলোয়াড়দের অবস্থান (১ থেকে ১০০)</span>
-          <span className="text-[10px] text-emerald-800 bg-emerald-50 px-2 py-0.5 rounded-full border border-emerald-200">
-            ১০০-তে পৌঁছালেই জয়! 🏆
-          </span>
+      <div className="mt-2.5 p-2.5 bg-[#FFFDF9]/95 rounded-xl border border-[#c69c5d]/60">
+        <div className="flex flex-wrap items-center justify-between gap-1 text-xs text-slate-600 mb-2">
+          <span className="font-semibold text-[#0F223A]">খেলোয়াড়দের অবস্থান</span>
+          <span className="text-[11px] text-slate-500">১০০-তে পৌঁছালেই জয়</span>
         </div>
 
-        <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+        <div className="grid grid-cols-2 sm:grid-cols-3 gap-1.5">
           {players.map((p, idx) => {
             const pos = positions[p.id] || 1;
             const config = COLOR_CONFIGS[p.color] || COLOR_CONFIGS.red;
@@ -503,21 +452,22 @@ export const SnakesLaddersBoard: React.FC<SnakesLaddersBoardProps> = ({
             return (
               <div
                 key={p.id}
-                className={`p-1.5 sm:p-2 rounded-xl border flex items-center justify-between transition-all ${
-                  isTurn ? 'border-amber-400 bg-amber-50/70 shadow-xs ring-1 ring-amber-400' : 'border-stone-200 bg-stone-50'
+                className={`p-2 rounded-lg border flex items-center justify-between gap-1.5 min-w-0 ${
+                  isTurn ? 'border-[#0E7C86] bg-white' : 'border-slate-200 bg-white/70'
                 }`}
               >
-                <div className="flex items-center gap-1.5 overflow-hidden">
-                  <span className="w-2.5 h-2.5 sm:w-3 sm:h-3 rounded-full shrink-0 shadow-2xs" style={{ backgroundColor: config.hex }} />
-                  <span className="text-[11px] sm:text-xs font-bold text-stone-800 truncate max-w-[70px]">
-                    {p.name || `খেলোয়াড় ${idx + 1}`}
+                <div className="flex items-center gap-1.5 min-w-0">
+                  <span
+                    className="w-2.5 h-2.5 rounded-full shrink-0"
+                    style={{ backgroundColor: config.hex }}
+                  />
+                  <span className="text-[11px] font-semibold text-[#0F223A] break-words leading-tight min-w-0">
+                    {p.name ? p.name.split(' (')[0] : `খেলোয়াড় ${idx + 1}`}
                   </span>
                 </div>
-                <div className="text-right shrink-0">
-                  <span className="text-[11px] sm:text-xs font-bold font-mono text-stone-900 bg-white px-2 py-0.5 rounded-full border border-stone-200">
-                    {pos}/100
-                  </span>
-                </div>
+                <span className="text-[11px] font-semibold font-mono tabular-nums text-slate-700 shrink-0">
+                  {pos}
+                </span>
               </div>
             );
           })}

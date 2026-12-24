@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
 import * as THREE from 'three';
+import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { motion, AnimatePresence } from 'framer-motion';
 import { 
   ArrowLeft, Heart, Coins, Key, Pause, Play, RotateCcw, 
@@ -94,6 +95,8 @@ export const FamilyRunnerGame: React.FC<FamilyRunnerGameProps> = ({
     isPassingBaton: false,
     passProgress: 0,
     trackLength: 300,
+    shakeTime: 0,
+    shakeIntensity: 0,
   });
 
   // Track Length per era
@@ -321,27 +324,47 @@ export const FamilyRunnerGame: React.FC<FamilyRunnerGameProps> = ({
     const scene = new THREE.Scene();
     const eraInfo = ERAS_CONFIG[currentEraId];
     scene.background = new THREE.Color(eraInfo.skyColor);
-    scene.fog = new THREE.Fog(eraInfo.fogColor, 18, 70);
+    scene.fog = new THREE.Fog(eraInfo.fogColor, 20, 78);
     sceneRef.current = scene;
 
-    const camera = new THREE.PerspectiveCamera(54, width / height, 0.1, 120);
+    // Procedural Studio IBL Environment for realistic metallic coins, key & wet sheen
+    const pmremGenerator = new THREE.PMREMGenerator(renderer);
+    const envTarget = pmremGenerator.fromScene(new RoomEnvironment(), 0.04);
+    scene.environment = envTarget.texture;
+    pmremGenerator.dispose();
+
+    const camera = new THREE.PerspectiveCamera(56, width / height, 0.1, 140);
     cameraRef.current = camera;
 
-    // Lighting
-    const hemiLight = new THREE.HemisphereLight(eraInfo.skyColor, eraInfo.groundColor, 1.1);
+    // Warm/Cool 3-Point Outdoor Lighting Rig
+    const hemiLight = new THREE.HemisphereLight(eraInfo.skyColor, eraInfo.groundColor, 0.95);
     scene.add(hemiLight);
 
-    const sunLight = new THREE.DirectionalLight(eraInfo.ambientColor, 1.4);
-    sunLight.position.set(12, 24, 15);
+    const sunLight = new THREE.DirectionalLight(eraInfo.ambientColor, 1.55);
+    sunLight.position.set(14, 26, 16);
     sunLight.castShadow = enableShadows;
     sunLight.shadow.mapSize.width = 1024;
     sunLight.shadow.mapSize.height = 1024;
+    sunLight.shadow.camera.near = 2;
+    sunLight.shadow.camera.far = 75;
+    sunLight.shadow.camera.left = -16;
+    sunLight.shadow.camera.right = 16;
+    sunLight.shadow.camera.top = 24;
+    sunLight.shadow.camera.bottom = -12;
+    sunLight.shadow.bias = -0.0005;
+    sunLight.shadow.normalBias = 0.02;
     scene.add(sunLight);
     scene.add(sunLight.target);
     sunLightRef.current = sunLight;
 
-    // Build Environment
-    const env = createEraEnvironment(currentEraId, TRACK_LENGTH);
+    // Subtle cool rim backlight separating character silhouette
+    const rimLight = new THREE.DirectionalLight(0xbde0fe, 0.55);
+    rimLight.position.set(-10, 12, -16);
+    scene.add(rimLight);
+
+    // Build Environment with procedural textures & max anisotropy
+    const maxAniso = renderer.capabilities.getMaxAnisotropy();
+    const env = createEraEnvironment(currentEraId, TRACK_LENGTH, maxAniso);
     scene.add(env.group);
     envRef.current = env;
 
@@ -408,22 +431,42 @@ export const FamilyRunnerGame: React.FC<FamilyRunnerGameProps> = ({
         gs.z += gs.speed * delta;
       }
 
-      // Smooth Lane change interpolation (Lerp)
-      gs.currentX += (gs.targetX - gs.currentX) * Math.min(1, 12 * delta);
+      // Smooth Lane change interpolation (Lerp) + natural lateral body bank
+      const prevX = gs.currentX;
+      gs.currentX += (gs.targetX - gs.currentX) * Math.min(1, 13 * delta);
+      const lateralVel = (gs.currentX - prevX) / Math.max(delta, 0.001);
 
-      // Update Runner Root Position
+      // Update Runner Root Position & lean into turn
       runner.root.position.x = gs.currentX;
       runner.root.position.z = gs.z;
+      runner.body.rotation.z = THREE.MathUtils.clamp(-lateralVel * 0.028, -0.22, 0.22);
 
-      // Follow Camera behind runner
-      camera.position.x = gs.currentX * 0.7;
-      camera.position.y = 3.6 + (gs.isJumping ? 0.6 : 0);
-      camera.position.z = gs.z - 5.8;
-      camera.lookAt(gs.currentX * 0.5, 1.4, gs.z + 6);
+      // Update dynamic camera shake & subtle speed FOV rush
+      let shakeX = 0;
+      let shakeY = 0;
+      if (gs.shakeTime > 0) {
+        gs.shakeTime = Math.max(0, gs.shakeTime - delta);
+        const mag = gs.shakeIntensity * (gs.shakeTime / 0.35);
+        shakeX = (Math.random() - 0.5) * mag;
+        shakeY = (Math.random() - 0.5) * mag;
+      }
+
+      const targetFov = gs.isPassingBaton ? 52 : 56 + (gs.speed - 16) * 1.1 + (gs.isJumping ? 2.5 : 0);
+      camera.fov += (targetFov - camera.fov) * Math.min(1, 6 * delta);
+      camera.updateProjectionMatrix();
+
+      // Follow Camera behind runner with upright banking & shake (never mutate Euler rotation.z after lookAt)
+      const camBank = THREE.MathUtils.clamp(lateralVel * 0.0045, -0.035, 0.035);
+      camera.position.x = gs.currentX * 0.72 + shakeX;
+      camera.position.y = 3.55 + (gs.isJumping ? 0.55 : 0) + shakeY;
+      camera.position.z = gs.z - 5.9;
+      camera.up.set(camBank, 1, 0).normalize();
+      camera.lookAt(gs.currentX * 0.45, 1.35, gs.z + 7.5);
 
       // Move Sunlight with player
-      sunLight.position.z = gs.z + 15;
-      sunLight.target.position.set(0, 0, gs.z);
+      sunLight.position.set(14 + gs.currentX * 0.3, 26, gs.z + 16);
+      sunLight.target.position.set(0, 0, gs.z + 6);
+      rimLight.position.z = gs.z - 14;
 
       // 2. Character Pose & Animation
       if (gs.isJumping) {
@@ -457,8 +500,9 @@ export const FamilyRunnerGame: React.FC<FamilyRunnerGameProps> = ({
         animateRunning(runner, now, 1.1);
       }
 
-      // Update ground running dust particles
+      // Update ground running dust particles & dynamic contact shadow
       runner.updateDust(delta, !gs.isJumping && !gs.isSliding && !gs.isPassingBaton);
+      runner.updateContactShadow(Math.max(0, runner.body.position.y));
 
       // 3. Invulnerability Flash Timer
       if (gs.isInvulnerable) {
@@ -471,24 +515,25 @@ export const FamilyRunnerGame: React.FC<FamilyRunnerGameProps> = ({
         }
       }
 
-      // 4. Update Environment (coins spin, key piece spin)
-      env.update(gs.z, delta);
+      // 4. Update Environment (coins spin, water scroll, rain, clouds, bursts)
+      env.update(gs.z, delta, now);
 
-      // 5. Coin Collection Check
+      // 5. Coin Collection Check with Golden Sparkle Burst
       env.coins.forEach((coin) => {
         if (!coin.collected) {
           const dz = Math.abs(coin.z - gs.z);
           const dx = Math.abs(LANE_POSITIONS[coin.lane] - gs.currentX);
-          if (dz < 1.4 && dx < 0.9) {
+          if (dz < 1.45 && dx < 0.95) {
             coin.collected = true;
             coin.mesh.visible = false;
+            env.spawnBurst(LANE_POSITIONS[coin.lane], 0.95, coin.z, 0xfacc15, 10);
             setCoins((c) => c + 1);
             sounds.playCoin();
           }
         }
       });
 
-      // 6. Obstacle Collisions
+      // 6. Obstacle Collisions with Impact Sparks & Camera Shake
       if (!gs.isInvulnerable && !gs.isPassingBaton) {
         env.obstacles.forEach((obs) => {
           if (!obs.isPassed) {
@@ -502,6 +547,9 @@ export const FamilyRunnerGame: React.FC<FamilyRunnerGameProps> = ({
               if (obs.canSlideUnder && gs.isSliding) isAvoided = true;
 
               if (!isAvoided) {
+                env.spawnBurst(gs.currentX, 0.85, gs.z + 0.5, 0xf43f5e, 14);
+                gs.shakeTime = 0.35;
+                gs.shakeIntensity = 0.42;
                 handleObstacleHit();
                 obs.isPassed = true;
               }
@@ -540,6 +588,7 @@ export const FamilyRunnerGame: React.FC<FamilyRunnerGameProps> = ({
       renderer.domElement.removeEventListener('webglcontextlost', handleContextLost);
       renderer.domElement.removeEventListener('webglcontextrestored', handleContextRestored);
       env.cleanup();
+      envTarget.dispose();
       disposeObject3D(runner.root);
       disposeObject3D(nextRunnerRigRef.current?.root);
       disposeWebGLRenderer(renderer);
@@ -618,7 +667,7 @@ export const FamilyRunnerGame: React.FC<FamilyRunnerGameProps> = ({
       const horizonY = h * 0.34;
       const depth = Math.max(0.4, relZ);
       const scale = 6.2 / depth;
-      const sx = w * 0.5 + (worldX - gs.currentX * 0.55) * scale * (w * 0.14);
+      const sx = w * 0.5 - (worldX - gs.currentX * 0.55) * scale * (w * 0.14);
       const sy = horizonY + scale * (h * 0.11);
       return { sx, sy, scale };
     };
@@ -693,12 +742,39 @@ export const FamilyRunnerGame: React.FC<FamilyRunnerGameProps> = ({
       const h = canvas.height;
       const horizonY = h * 0.34;
 
-      // Sky gradient
+      // Sky gradient + warm sun glow + drifting clouds
       const skyGrad = ctx.createLinearGradient(0, 0, 0, horizonY);
       skyGrad.addColorStop(0, skyColor);
       skyGrad.addColorStop(1, fogColor);
       ctx.fillStyle = skyGrad;
       ctx.fillRect(0, 0, w, horizonY + 2);
+
+      const sunGrad = ctx.createRadialGradient(w * 0.5, horizonY * 0.72, 6, w * 0.5, horizonY * 0.72, Math.min(w, h) * 0.22);
+      sunGrad.addColorStop(0, 'rgba(255, 252, 224, 0.92)');
+      sunGrad.addColorStop(0.35, 'rgba(255, 215, 145, 0.35)');
+      sunGrad.addColorStop(1, 'rgba(255, 255, 255, 0)');
+      ctx.fillStyle = sunGrad;
+      ctx.fillRect(0, 0, w, horizonY);
+
+      ctx.fillStyle = 'rgba(255,255,255,0.68)';
+      for (let i = 0; i < 4; i++) {
+        const cx = ((i * w * 0.31 + elapsed * (8 + i * 2)) % (w + 140)) - 70;
+        const cy = horizonY * (0.28 + (i % 2) * 0.22);
+        ctx.beginPath();
+        ctx.ellipse(cx, cy, 38, 12, 0, 0, Math.PI * 2);
+        ctx.ellipse(cx + 22, cy - 6, 26, 11, 0, 0, Math.PI * 2);
+        ctx.ellipse(cx - 20, cy - 2, 22, 9, 0, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      // Distant horizon silhouette (city skyline or rural hills)
+      ctx.fillStyle = currentEraId === 1 ? 'rgba(30,41,59,0.28)' : 'rgba(20,50,30,0.22)';
+      for (let i = 0; i < 18; i++) {
+        const bx = (i / 18) * w;
+        const bw = w / 16;
+        const bh = currentEraId === 1 ? 18 + ((i * 23) % 42) : 14 + Math.sin(i * 1.1) * 10;
+        ctx.fillRect(bx, horizonY - bh, bw, bh + 2);
+      }
 
       // Ground
       ctx.fillStyle = groundColor;
@@ -718,8 +794,43 @@ export const FamilyRunnerGame: React.FC<FamilyRunnerGameProps> = ({
       ctx.closePath();
       ctx.fill();
 
+      // Road edge lines
+      ctx.strokeStyle = 'rgba(255,255,255,0.65)';
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.moveTo(topLeft.sx, horizonY);
+      ctx.lineTo(botLeft.sx, h);
+      ctx.moveTo(topRight.sx, horizonY);
+      ctx.lineTo(botRight.sx, h);
+      ctx.stroke();
+
+      // Perspective scrolling roadside trees / buildings
+      const propStart = Math.floor(gs.z / 10) * 10;
+      for (let z = propStart + 50; z > gs.z + 2; z -= 10) {
+        const relZ = z - gs.z;
+        if (relZ < 2 || relZ > 54) continue;
+        [-5.6, 5.6].forEach((sideX) => {
+          const pp = project(sideX, relZ, w, h);
+          const sc = Math.max(4, 34 * pp.scale);
+          if (currentEraId === 1) {
+            ctx.fillStyle = '#334155';
+            ctx.fillRect(pp.sx - sc * 0.6, pp.sy - sc * 2.4, sc * 1.2, sc * 2.4);
+            ctx.fillStyle = 'rgba(254,240,138,0.65)';
+            ctx.fillRect(pp.sx - sc * 0.38, pp.sy - sc * 1.9, sc * 0.76, sc * 0.25);
+            ctx.fillRect(pp.sx - sc * 0.38, pp.sy - sc * 1.2, sc * 0.76, sc * 0.25);
+          } else {
+            ctx.fillStyle = '#5d4037';
+            ctx.fillRect(pp.sx - sc * 0.14, pp.sy - sc * 1.3, sc * 0.28, sc * 1.3);
+            ctx.fillStyle = currentEraId === 3 ? '#166534' : '#15803d';
+            ctx.beginPath();
+            ctx.arc(pp.sx, pp.sy - sc * 1.55, sc * 0.68, 0, Math.PI * 2);
+            ctx.fill();
+          }
+        });
+      }
+
       // Road lane dashes
-      ctx.strokeStyle = 'rgba(254, 240, 138, 0.75)';
+      ctx.strokeStyle = 'rgba(254, 240, 138, 0.85)';
       ctx.lineWidth = 3;
       const dashOffset = Math.floor(gs.z / 5) * 5;
       for (let z = dashOffset; z < gs.z + 52; z += 5) {
@@ -736,7 +847,7 @@ export const FamilyRunnerGame: React.FC<FamilyRunnerGameProps> = ({
         }
       }
 
-      // Coins (drawn far -> near)
+      // Coins (drawn far -> near with specular glint)
       for (const c of coins2D) {
         if (c.collected) continue;
         const relZ = c.z - gs.z;
@@ -785,24 +896,47 @@ export const FamilyRunnerGame: React.FC<FamilyRunnerGameProps> = ({
         ctx.fillRect(p.sx - ks * 0.14, p.sy - ks * 1.15, ks * 0.28, ks * 0.85);
       }
 
-      // Runner character
+      // Runner character with stride animation
       const blink = gs.isInvulnerable && Math.floor(elapsed * 14) % 2 === 0;
       if (!blink) {
         const jumpOffset = gs.isJumping ? Math.sin((gs.jumpTime / gs.jumpDuration) * Math.PI) * 85 : 0;
-        const rx = w * 0.5 + gs.currentX * (w * 0.08);
+        const rx = w * 0.5 - gs.currentX * (w * 0.08);
         const ry = h * 0.84 - jumpOffset;
         const bodyH = gs.isSliding ? 34 : 74;
+        const stride = Math.sin(elapsed * 14) * (gs.isSliding ? 2 : 12);
 
-        // Ground shadow
-        ctx.fillStyle = 'rgba(0,0,0,0.32)';
+        // Ground shadow shrinks during jump
+        const shScale = Math.max(0.45, 1 - jumpOffset / 170);
+        ctx.fillStyle = 'rgba(0,0,0,0.34)';
         ctx.beginPath();
-        ctx.ellipse(rx, h * 0.86, 26, 9, 0, 0, Math.PI * 2);
+        ctx.ellipse(rx, h * 0.86, 28 * shScale, 9 * shScale, 0, 0, Math.PI * 2);
         ctx.fill();
+
+        // Legs
+        ctx.strokeStyle = '#1e293b';
+        ctx.lineWidth = 10;
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        ctx.moveTo(rx - 9, ry - 20);
+        ctx.lineTo(rx - 10, ry + stride * 0.5);
+        ctx.moveTo(rx + 9, ry - 20);
+        ctx.lineTo(rx + 10, ry - stride * 0.5);
+        ctx.stroke();
+
+        // Arms
+        ctx.strokeStyle = runnerColor;
+        ctx.lineWidth = 8;
+        ctx.beginPath();
+        ctx.moveTo(rx - 20, ry - bodyH + 10);
+        ctx.lineTo(rx - 28, ry - bodyH + 34 - stride * 0.7);
+        ctx.moveTo(rx + 20, ry - bodyH + 10);
+        ctx.lineTo(rx + 28, ry - bodyH + 34 + stride * 0.7);
+        ctx.stroke();
 
         // Outfit torso
         ctx.fillStyle = runnerColor;
         ctx.beginPath();
-        ctx.roundRect(rx - 20, ry - bodyH, 40, bodyH * 0.72, 12);
+        ctx.roundRect(rx - 20, ry - bodyH, 40, bodyH * 0.74, 12);
         ctx.fill();
 
         // Head
@@ -902,90 +1036,111 @@ export const FamilyRunnerGame: React.FC<FamilyRunnerGameProps> = ({
     setPhase('playing');
   };
 
+  // Save best collected coins locally when a run finishes
+  useEffect(() => {
+    if (phase !== 'game_over' && phase !== 'trunk_open') return;
+    try {
+      const prevRaw = localStorage.getItem('family_game_runner_best_coins');
+      const prev = prevRaw ? parseInt(prevRaw, 10) : 0;
+      if (Number.isNaN(prev) || coins > prev) {
+        localStorage.setItem('family_game_runner_best_coins', String(coins));
+      }
+    } catch {
+      // Ignore storage errors
+    }
+  }, [phase, coins]);
+
   return (
-    <div className="w-full min-h-[85vh] flex flex-col items-center justify-center font-sans select-none">
+    <div className="w-full min-h-[76vh] flex flex-col items-center justify-center font-sans select-none min-w-0">
       
       {/* ----------------------------------------------------------------- */}
-      {/* VIEW 1: INTRO SCREEN (Story: হারানো সিন্দুকের চাবি) */}
+      {/* VIEW 1: INTRO SCREEN */}
       {/* ----------------------------------------------------------------- */}
       {phase === 'intro' && (
         <motion.div
-          initial={{ opacity: 0, scale: 0.96 }}
-          animate={{ opacity: 1, scale: 1 }}
-          className="w-full max-w-3xl rounded-[2rem] bg-[radial-gradient(circle_at_top_right,#134D59_0%,#0B1F33_58%,#06111D_100%)] border border-[#E8C99B]/35 p-6 sm:p-9 shadow-[0_30px_85px_rgba(6,17,29,0.52)] text-white relative overflow-hidden"
+          initial={{ opacity: 0, y: 10 }}
+          animate={{ opacity: 1, y: 0 }}
+          className="w-full max-w-2xl min-w-0"
         >
-          <div className="text-center mb-7">
-            <div className="inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.24em] text-[#E8C99B] mb-2">
-              <Sparkles className="w-3.5 h-3.5" />
-              <span>3D Heritage Relay</span>
-            </div>
-            <h1 className="text-3xl sm:text-5xl font-serif font-bold text-[#F7E8D0] mb-2">
-              ফ্যামিলি রানার
-            </h1>
-            <p className="text-sm sm:text-base font-serif italic text-sky-100/80">
-              “হারানো সিন্দুকের চাবি ও চার প্রজন্মের রিলে দৌড়”
-            </p>
-          </div>
-
-          {/* 4 Visual Era Cards */}
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-7">
-            {[
-              { era: '১ম যুগ', title: 'বর্তমান ঢাকা', sub: 'আধুনিক রাজপথ', grad: 'from-sky-500/30 to-slate-900/80', dot: '#38BDF8' },
-              { era: '২য় যুগ', title: '৯০-এর দশক', sub: 'লাল ইটের গলি', grad: 'from-amber-500/30 to-stone-900/80', dot: '#FBBF24' },
-              { era: '৩য় যুগ', title: '৬০-এর দশক', sub: 'বাদল মেঠোপথ', grad: 'from-emerald-500/30 to-emerald-950/80', dot: '#34D399' },
-              { era: '৪র্থ যুগ', title: 'পুরনো দিন', sub: 'নদীর ঘাট ও নৌকা', grad: 'from-rose-400/25 to-amber-950/80', dot: '#FB7185' },
-            ].map((item) => (
-              <div
-                key={item.era}
-                className={`rounded-2xl bg-gradient-to-b ${item.grad} border border-white/12 p-3.5 text-left`}
-              >
-                <div className="flex items-center gap-1.5 mb-2">
-                  <span className="w-2 h-2 rounded-full" style={{ backgroundColor: item.dot }} />
-                  <span className="text-[10px] font-mono text-white/75">{item.era}</span>
-                </div>
-                <div className="text-xs sm:text-sm font-serif font-bold text-[#F7E8D0]">{item.title}</div>
-                <div className="text-[10px] text-white/65 mt-0.5">{item.sub}</div>
-              </div>
-            ))}
-          </div>
-
-          {/* Action Buttons */}
-          <div className="flex flex-col sm:flex-row gap-3 justify-center items-center">
+          <div className="flex items-center justify-between gap-2 mb-4">
             <button
-              onClick={() => {
-                setCurrentEraId(1);
-                setLives(3);
-                setCoins(0);
-                setKeyPieces(0);
-                setPhase('playing');
-              }}
-              className="w-full sm:w-auto inline-flex items-center justify-center gap-2 bg-[#E8C99B] hover:bg-[#F3DEC0] text-[#0B1F33] text-xs sm:text-sm font-bold py-3.5 px-7 rounded-full shadow-lg hover:scale-105 active:scale-95 transition cursor-pointer"
-            >
-              <Play className="w-4 h-4 fill-[#0B1F33]" />
-              <span>সরাসরি দৌড় শুরু করুন</span>
-            </button>
-
-            <button
-              onClick={() => setPhase('customize')}
-              className="w-full sm:w-auto inline-flex items-center justify-center gap-2 bg-white/10 hover:bg-white/20 text-white border border-white/20 text-xs sm:text-sm font-semibold py-3.5 px-6 rounded-full transition cursor-pointer"
-            >
-              <Settings className="w-4 h-4 text-[#E8C99B]" />
-              <span>অবতার ও ছবি সাজান</span>
-            </button>
-
-            <button
+              type="button"
               onClick={onBackToHub}
-              className="w-full sm:w-auto inline-flex items-center justify-center gap-1.5 text-xs font-semibold text-sky-100/75 hover:text-white py-2 px-3 cursor-pointer"
+              className="inline-flex items-center gap-1.5 text-xs sm:text-sm font-medium text-[#0F223A] hover:text-[#0E7C86] py-2 pr-2 transition cursor-pointer shrink-0 whitespace-nowrap"
             >
-              <ArrowLeft className="w-3.5 h-3.5" />
-              <span>ফিরে যান</span>
+              <ArrowLeft className="w-4 h-4 shrink-0" />
+              <span>গেম মেনু</span>
             </button>
+            <span className="text-xs text-slate-500 whitespace-nowrap">৪ যুগ · ৩ডি / ২ডি</span>
+          </div>
+
+          <div className="rounded-2xl bg-white border border-slate-200 p-4 sm:p-8 shadow-[0_1px_2px_rgba(15,34,58,0.04)] min-w-0">
+            <div className="mb-6">
+              <h1 className="text-2xl sm:text-4xl font-serif font-bold text-[#0F223A] break-words">
+                ফ্যামিলি রানার
+              </h1>
+              <p className="text-xs sm:text-sm text-slate-600 mt-1.5 leading-relaxed break-words">
+                হারানো সিন্দুকের চাবি উদ্ধারে চার প্রজন্মের রিলে দৌড়। বাম-ডানে সরে, লাফ দিয়ে ও স্লাইড করে বাধা এড়ান।
+              </p>
+            </div>
+
+            {/* 4 Eras Grid */}
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 mb-6">
+              {[
+                { era: '১ম যুগ', title: 'বর্তমান ঢাকা', sub: 'আধুনিক রাজপথ' },
+                { era: '২য় যুগ', title: '৯০-এর দশক', sub: 'লাল ইটের গলি' },
+                { era: '৩য় যুগ', title: '৬০-এর দশক', sub: 'বাদল মেঠোপথ' },
+                { era: '৪র্থ যুগ', title: 'পুরনো দিন', sub: 'নদীর ঘাট ও নৌকা' },
+              ].map((item) => (
+                <div
+                  key={item.era}
+                  className="rounded-xl bg-slate-50 border border-slate-200 p-3 text-left min-w-0"
+                >
+                  <div className="text-[11px] font-mono text-[#0E7C86] font-semibold mb-1">
+                    {item.era}
+                  </div>
+                  <div className="text-xs sm:text-sm font-serif font-bold text-[#0F223A] leading-snug break-words">
+                    {item.title}
+                  </div>
+                  <div className="text-[11px] text-slate-500 mt-0.5 leading-snug break-words">
+                    {item.sub}
+                  </div>
+                </div>
+              ))}
+            </div>
+
+            {/* Actions */}
+            <div className="flex flex-col sm:flex-row gap-2.5">
+              <button
+                type="button"
+                onClick={() => {
+                  setCurrentEraId(1);
+                  setLives(3);
+                  setCoins(0);
+                  setKeyPieces(0);
+                  setPhase('playing');
+                }}
+                className="flex-1 inline-flex items-center justify-center gap-2 bg-[#0F223A] hover:bg-[#0E7C86] text-white text-sm font-semibold min-h-[46px] px-6 rounded-xl transition-colors cursor-pointer"
+              >
+                <Play className="w-4 h-4 fill-current shrink-0" />
+                <span>দৌড় শুরু করুন</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setPhase('customize')}
+                className="flex-1 sm:flex-none inline-flex items-center justify-center gap-2 bg-slate-100 hover:bg-slate-200 text-[#0F223A] text-sm font-semibold min-h-[46px] px-5 rounded-xl transition-colors cursor-pointer"
+              >
+                <Settings className="w-4 h-4 text-[#0E7C86] shrink-0" />
+                <span>অবতার সাজান</span>
+              </button>
+            </div>
           </div>
         </motion.div>
       )}
 
       {/* ----------------------------------------------------------------- */}
-      {/* VIEW 2: AVATAR CUSTOMIZER ("রানার সেটিং") */}
+      {/* VIEW 2: AVATAR CUSTOMIZER */}
       {/* ----------------------------------------------------------------- */}
       {phase === 'customize' && (
         <AvatarCustomizer
@@ -1018,153 +1173,160 @@ export const FamilyRunnerGame: React.FC<FamilyRunnerGameProps> = ({
       )}
 
       {/* ----------------------------------------------------------------- */}
-      {/* VIEW 4: ACTIVE 3D RUNNER CANVAS & HUD */}
+      {/* VIEW 4: ACTIVE RUNNER CANVAS & HUD */}
       {/* ----------------------------------------------------------------- */}
       {phase === 'playing' && (
-        <div 
-          className="relative w-full max-w-4xl h-[78vh] sm:h-[82vh] rounded-3xl overflow-hidden shadow-2xl border-2 border-[#D6BD98] bg-stone-900"
+        <div
+          className="relative w-full max-w-4xl h-[74vh] sm:h-[80vh] min-h-[420px] rounded-2xl overflow-hidden border border-slate-300 bg-slate-900 shadow-sm"
           onTouchStart={handleTouchStart}
           onTouchEnd={handleTouchEnd}
         >
-          {/* Three.js Canvas Container or 2D Canvas Fallback */}
           {webglFallback ? (
             <canvas ref={fallbackCanvasRef} className="w-full h-full block" />
           ) : (
             <div ref={canvasContainerRef} className="w-full h-full" />
           )}
 
-          {/* HUD Top Bar: Lives, Key Pieces, Coins, Era Info, Pause */}
-          <div className="absolute top-3 inset-x-3 flex items-center justify-between pointer-events-none z-20">
-            {/* Lives & Keys */}
-            <div className="flex items-center gap-2">
-              <div className="bg-black/75 px-3 py-1.5 rounded-full flex items-center gap-1 border border-white/20 text-white shadow-md">
+          {/* Minimal Top HUD */}
+          <div className="absolute top-2.5 inset-x-2.5 flex flex-wrap items-center justify-between gap-2 pointer-events-none z-20">
+            <div className="flex items-center gap-2 bg-[#0F223A]/80 px-2.5 py-1.5 rounded-lg text-white">
+              <div className="flex items-center gap-0.5">
                 {[1, 2, 3].map((i) => (
                   <Heart
                     key={i}
-                    className={`w-4 h-4 ${
-                      i <= lives ? 'text-rose-500 fill-rose-500' : 'text-stone-500'
+                    className={`w-3.5 h-3.5 ${
+                      i <= lives ? 'text-rose-400 fill-rose-400' : 'text-white/30'
                     }`}
                   />
                 ))}
               </div>
-
-              <div className="bg-black/75 px-3 py-1.5 rounded-full flex items-center gap-1.5 border border-white/20 text-amber-300 font-mono font-bold text-xs shadow-md">
-                <Key className="w-4 h-4 text-amber-400" />
-                <span>{keyPieces} / 4</span>
+              <span className="text-white/35">·</span>
+              <div className="flex items-center gap-1 text-amber-300 font-mono font-semibold text-xs tabular-nums">
+                <Key className="w-3.5 h-3.5 shrink-0" />
+                <span>{keyPieces}/4</span>
               </div>
-            </div>
-
-            {/* Current Era Badge */}
-            <div className="bg-black/80 px-3.5 py-1.5 rounded-full border border-amber-300/40 text-amber-200 text-xs font-bold font-serif shadow-md">
-              <span>{ERAS_CONFIG[currentEraId].nameBn}</span>
-            </div>
-
-            {/* Coins, Sound Toggle & Pause Button */}
-            <div className="flex items-center gap-2 pointer-events-auto">
-              <div className="bg-black/75 px-3 py-1.5 rounded-full flex items-center gap-1.5 border border-white/20 text-yellow-300 font-mono font-bold text-xs shadow-md">
-                <Coins className="w-4 h-4 text-yellow-400" />
+              <span className="text-white/35">·</span>
+              <div className="flex items-center gap-1 text-yellow-200 font-mono font-semibold text-xs tabular-nums">
+                <Coins className="w-3.5 h-3.5 shrink-0" />
                 <span>{coins}</span>
               </div>
+            </div>
 
-              {/* Sound Mute/Unmute Button */}
+            <div className="flex items-center gap-1.5 pointer-events-auto ml-auto">
+              <span className="hidden sm:inline bg-[#0F223A]/80 text-white text-xs font-medium px-2.5 py-1.5 rounded-lg whitespace-nowrap">
+                {ERAS_CONFIG[currentEraId].nameBn}
+              </span>
               <button
+                type="button"
                 onClick={() => setIsMuted(sounds.toggleMute())}
-                className="w-8 h-8 rounded-full bg-black/75 border border-white/20 flex items-center justify-center text-white hover:bg-black/90 transition cursor-pointer"
+                className="w-8 h-8 rounded-lg bg-[#0F223A]/80 hover:bg-[#0F223A] flex items-center justify-center text-white transition cursor-pointer shrink-0"
                 title={isMuted ? 'শব্দ চালু করুন' : 'শব্দ বন্ধ করুন'}
+                aria-label={isMuted ? 'শব্দ চালু করুন' : 'শব্দ বন্ধ করুন'}
               >
-                {isMuted ? <VolumeX className="w-4 h-4 text-rose-400" /> : <Volume2 className="w-4 h-4 text-emerald-400" />}
+                {isMuted ? <VolumeX className="w-4 h-4 text-rose-300" /> : <Volume2 className="w-4 h-4 text-emerald-300" />}
               </button>
-
               <button
+                type="button"
                 onClick={() => setIsPaused(true)}
-                className="w-8 h-8 rounded-full bg-black/75 border border-white/20 flex items-center justify-center text-white hover:bg-black/90 transition cursor-pointer"
+                className="w-8 h-8 rounded-lg bg-[#0F223A]/80 hover:bg-[#0F223A] flex items-center justify-center text-white transition cursor-pointer shrink-0"
                 title="বিরতি"
+                aria-label="বিরতি"
               >
                 <Pause className="w-4 h-4" />
               </button>
             </div>
           </div>
 
-          {/* Sleek Era Timeline Indicator */}
-          <div className="absolute top-14 inset-x-12 sm:inset-x-28 pointer-events-none z-20 flex items-center gap-1.5">
-            {([1, 2, 3, 4] as EraId[]).map((era) => (
-              <div
-                key={era}
-                className={`h-1 flex-1 rounded-full transition-all duration-300 ${
-                  era < currentEraId
-                    ? 'bg-amber-400'
-                    : era === currentEraId
-                    ? 'bg-white/90 shadow-[0_0_8px_rgba(255,255,255,0.65)]'
-                    : 'bg-white/25'
-                }`}
-              />
-            ))}
+          {/* Mobile Era Label + Timeline */}
+          <div className="absolute top-12 sm:top-13 inset-x-3 pointer-events-none z-20 flex flex-col gap-1">
+            <div className="flex items-center gap-1.5 max-w-sm mx-auto w-full">
+              {([1, 2, 3, 4] as EraId[]).map((era) => (
+                <div
+                  key={era}
+                  className={`h-1 flex-1 rounded-full ${
+                    era < currentEraId
+                      ? 'bg-[#0E7C86]'
+                      : era === currentEraId
+                      ? 'bg-white'
+                      : 'bg-white/30'
+                  }`}
+                />
+              ))}
+            </div>
+            <div className="sm:hidden text-center text-[11px] font-semibold text-white drop-shadow-xs">
+              {ERAS_CONFIG[currentEraId].nameBn}
+            </div>
           </div>
 
-          {/* On-Screen Mobile Touch Controls (Lane switches, Jump, Slide) */}
-          <div className="absolute bottom-4 inset-x-4 flex items-center justify-between pointer-events-none z-20">
-            {/* Left & Right Lane Switch Buttons */}
+          {/* Clean Touch Controls */}
+          <div className="absolute bottom-3 inset-x-3 flex items-center justify-between gap-2 pointer-events-none z-20">
             <div className="flex items-center gap-2 pointer-events-auto">
               <button
+                type="button"
                 onClick={moveLeft}
-                className="w-13 h-13 rounded-2xl bg-black/55 hover:bg-black/70 active:bg-black/80 border border-white/40 flex items-center justify-center text-white text-xl shadow-lg cursor-pointer"
+                aria-label="বামে যান"
+                className="w-12 h-12 sm:w-13 sm:h-13 rounded-xl bg-[#0F223A]/75 hover:bg-[#0F223A]/90 active:scale-95 border border-white/30 flex items-center justify-center text-white cursor-pointer transition-transform"
               >
-                <ChevronLeft className="w-7 h-7" />
+                <ChevronLeft className="w-6 h-6" />
               </button>
               <button
+                type="button"
                 onClick={moveRight}
-                className="w-13 h-13 rounded-2xl bg-black/55 hover:bg-black/70 active:bg-black/80 border border-white/40 flex items-center justify-center text-white text-xl shadow-lg cursor-pointer"
+                aria-label="ডানে যান"
+                className="w-12 h-12 sm:w-13 sm:h-13 rounded-xl bg-[#0F223A]/75 hover:bg-[#0F223A]/90 active:scale-95 border border-white/30 flex items-center justify-center text-white cursor-pointer transition-transform"
               >
-                <ChevronRight className="w-7 h-7" />
+                <ChevronRight className="w-6 h-6" />
               </button>
             </div>
 
-            {/* Jump & Slide Buttons */}
             <div className="flex items-center gap-2 pointer-events-auto">
               <button
+                type="button"
                 onClick={slide}
-                className="w-13 h-13 rounded-2xl bg-amber-900/75 hover:bg-amber-800/85 active:bg-amber-700/90 border border-amber-300/60 flex flex-col items-center justify-center text-amber-100 text-xs font-bold shadow-lg cursor-pointer"
+                aria-label="স্লাইড"
+                className="w-12 h-12 sm:w-13 sm:h-13 rounded-xl bg-[#0F223A]/75 hover:bg-[#0F223A]/90 active:scale-95 border border-white/30 flex flex-col items-center justify-center text-white cursor-pointer transition-transform"
               >
-                <ArrowDown className="w-5 h-5 mb-0.5" />
-                <span className="text-[9px]">স্লাইড</span>
+                <ArrowDown className="w-4 h-4" />
+                <span className="text-[9px] leading-tight">স্লাইড</span>
               </button>
               <button
+                type="button"
                 onClick={jump}
-                className="w-13 h-13 rounded-2xl bg-emerald-900/75 hover:bg-emerald-800/85 active:bg-emerald-700/90 border border-emerald-300/60 flex flex-col items-center justify-center text-emerald-100 text-xs font-bold shadow-lg cursor-pointer"
+                aria-label="লাফ"
+                className="w-12 h-12 sm:w-13 sm:h-13 rounded-xl bg-[#0E7C86]/90 hover:bg-[#0E7C86] active:scale-95 border border-white/35 flex flex-col items-center justify-center text-white cursor-pointer transition-transform"
               >
-                <ArrowUp className="w-5 h-5 mb-0.5" />
-                <span className="text-[9px]">লাফ</span>
+                <ArrowUp className="w-4 h-4" />
+                <span className="text-[9px] leading-tight">লাফ</span>
               </button>
             </div>
           </div>
 
-          {/* Invulnerability Red Flash Effect */}
           {isHitInvulnerable && (
-            <div className="absolute inset-0 bg-red-600/25 pointer-events-none z-10" />
+            <div className="absolute inset-0 bg-rose-600/20 pointer-events-none z-10" />
           )}
 
           {/* Pause Modal */}
           {isPaused && (
-            <div className="absolute inset-0 bg-black/80 flex items-center justify-center p-4 z-30">
-              <div className="bg-[#FAF9F6] border-2 border-[#D6BD98] rounded-3xl p-6 max-w-xs w-full text-center shadow-2xl">
-                <h3 className="text-xl font-serif font-bold text-[#1A3636] mb-3">
-                  খেলা স্থগিত (Pause)
+            <div className="absolute inset-0 bg-[#0F223A]/70 flex items-center justify-center p-4 z-30">
+              <div className="bg-white border border-slate-200 rounded-2xl p-5 max-w-xs w-full text-center shadow-xl">
+                <h3 className="text-lg font-serif font-bold text-[#0F223A] mb-3 break-words">
+                  খেলা বিরতি
                 </h3>
 
-                {/* Quality Toggle */}
-                <div className="mb-5 text-left">
-                  <span className="text-[11px] font-bold text-stone-700 block mb-1">
-                    গ্রাফিক্স কোয়ালিটি:
+                <div className="mb-4 text-left">
+                  <span className="text-xs font-semibold text-slate-600 block mb-1.5">
+                    গ্রাফিক্স কোয়ালিটি
                   </span>
                   <div className="grid grid-cols-3 gap-1.5">
                     {(['low', 'medium', 'high'] as QualityLevel[]).map((q) => (
                       <button
                         key={q}
+                        type="button"
                         onClick={() => setQuality(q)}
-                        className={`py-1.5 text-xs rounded-lg font-bold capitalize transition cursor-pointer ${
+                        className={`min-h-[36px] text-xs rounded-lg font-semibold transition cursor-pointer ${
                           quality === q
-                            ? 'bg-[#1A3636] text-amber-200'
-                            : 'bg-stone-200 text-stone-700 hover:bg-stone-300'
+                            ? 'bg-[#0F223A] text-white'
+                            : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
                         }`}
                       >
                         {q === 'low' ? 'কম' : q === 'medium' ? 'মাঝারি' : 'উচ্চ'}
@@ -1175,22 +1337,25 @@ export const FamilyRunnerGame: React.FC<FamilyRunnerGameProps> = ({
 
                 <div className="flex flex-col gap-2">
                   <button
+                    type="button"
                     onClick={() => setIsPaused(false)}
-                    className="w-full py-2.5 rounded-full bg-[#1A3636] hover:bg-[#40534C] text-white font-bold text-xs transition cursor-pointer"
+                    className="w-full min-h-[42px] rounded-xl bg-[#0F223A] hover:bg-[#0E7C86] text-white font-semibold text-xs sm:text-sm transition cursor-pointer"
                   >
-                    খেলা চালিয়ে যান
+                    চালিয়ে যান
                   </button>
                   <button
+                    type="button"
                     onClick={handleRetryCurrentEra}
-                    className="w-full py-2.5 rounded-full bg-stone-200 hover:bg-stone-300 text-stone-800 font-bold text-xs transition cursor-pointer"
+                    className="w-full min-h-[40px] rounded-xl bg-slate-100 hover:bg-slate-200 text-[#0F223A] font-semibold text-xs transition cursor-pointer"
                   >
-                    বর্তমান স্তর পুনরায় শুরু করুন
+                    এই স্তর আবার শুরু
                   </button>
                   <button
+                    type="button"
                     onClick={() => setShowQuitConfirm(true)}
-                    className="w-full py-2 text-xs text-rose-700 hover:underline cursor-pointer"
+                    className="w-full py-2 text-xs font-medium text-rose-700 hover:underline cursor-pointer"
                   >
-                    মেনুতে প্রস্থান করুন
+                    মেনুতে বের হন
                   </button>
                 </div>
               </div>
@@ -1200,75 +1365,72 @@ export const FamilyRunnerGame: React.FC<FamilyRunnerGameProps> = ({
       )}
 
       {/* ----------------------------------------------------------------- */}
-      {/* VIEW 5: BATON PASS TRANSITION CUTSCENE */}
+      {/* VIEW 5: BATON PASS TRANSITION */}
       {/* ----------------------------------------------------------------- */}
       {phase === 'baton_pass' && (
         <motion.div
-          initial={{ opacity: 0, scale: 0.9 }}
+          initial={{ opacity: 0, scale: 0.96 }}
           animate={{ opacity: 1, scale: 1 }}
-          className="w-full max-w-md bg-[#FAF9F6] border-2 border-[#D6BD98] rounded-3xl p-6 text-center shadow-xl"
+          className="w-full max-w-md bg-white border border-slate-200 rounded-2xl p-6 text-center shadow-[0_1px_2px_rgba(15,34,58,0.04)]"
         >
-          <div className="w-16 h-16 mx-auto rounded-full bg-amber-100 border-2 border-amber-400 flex items-center justify-center text-3xl mb-3">
-            🤝
-          </div>
-          <h3 className="text-xl font-serif font-bold text-[#1A3636] mb-1">
-            মশাল ও চাবি হস্তান্তর সফল!
+          <div className="text-4xl mb-2" aria-hidden="true">🤝</div>
+          <h3 className="text-xl font-serif font-bold text-[#0F223A] mb-1 break-words">
+            চাবি হস্তান্তর সম্পন্ন!
           </h3>
-          <p className="text-xs text-[#40534C] mb-4">
-            পরবর্তী প্রজন্ম দায়িত্ব গ্রহণ করেছে। নতুন যুগের পথ খুলে যাচ্ছে...
+          <p className="text-xs sm:text-sm text-slate-600 mb-4 break-words">
+            পরবর্তী প্রজন্ম দৌড় শুরু করছে।
           </p>
-
-          <div className="bg-[#1A3636] text-amber-200 p-3 rounded-2xl text-xs font-serif mb-2">
-            প্রবেশ করছেন: <strong>{ERAS_CONFIG[currentEraId].nameBn} ({ERAS_CONFIG[currentEraId].period})</strong>
+          <div className="bg-slate-50 border border-slate-200 text-[#0F223A] p-3 rounded-xl text-xs sm:text-sm font-medium break-words">
+            {ERAS_CONFIG[currentEraId].nameBn} · {ERAS_CONFIG[currentEraId].period}
           </div>
         </motion.div>
       )}
 
       {/* ----------------------------------------------------------------- */}
-      {/* VIEW 6: SOFT RETRY / GAME OVER SCREEN */}
+      {/* VIEW 6: GAME OVER / RETRY */}
       {/* ----------------------------------------------------------------- */}
       {phase === 'game_over' && (
         <motion.div
-          initial={{ opacity: 0, scale: 0.95 }}
+          initial={{ opacity: 0, scale: 0.96 }}
           animate={{ opacity: 1, scale: 1 }}
-          className="w-full max-w-sm bg-[#FAF9F6] border-2 border-[#D6BD98] rounded-3xl p-6 text-center shadow-xl"
+          className="w-full max-w-sm bg-white border border-slate-200 rounded-2xl p-6 text-center shadow-[0_1px_2px_rgba(15,34,58,0.04)]"
         >
-          <div className="w-16 h-16 mx-auto rounded-full bg-rose-100 border-2 border-rose-300 flex items-center justify-center text-3xl mb-3 text-rose-600">
-            💔
-          </div>
-          <h3 className="text-2xl font-serif font-bold text-[#1A3636] mb-1">
-            জীবন শেষ হয়ে গেছে!
+          <h3 className="text-2xl font-serif font-bold text-[#0F223A] mb-1 break-words">
+            দৌড় থেমে গেছে
           </h3>
-          <p className="text-xs text-[#736B65] mb-5">
-            চিন্তা নেই, আপনার অর্জিত চাবির টুকরো অক্ষুণ্ণ আছে।
+          <p className="text-xs sm:text-sm text-slate-600 mb-5 break-words">
+            আপনার সংগৃহীত চাবির টুকরো ও মুদ্রা ({coins}) সুরক্ষিত আছে।
           </p>
 
           <div className="flex flex-col gap-2.5">
             <button
+              type="button"
               onClick={handleRetryCurrentEra}
-              className="inline-flex items-center justify-center gap-2 bg-[#1A3636] hover:bg-[#40534C] text-white py-3 px-6 rounded-full font-bold text-xs sm:text-sm shadow-md transition cursor-pointer"
+              className="inline-flex items-center justify-center gap-2 bg-[#0F223A] hover:bg-[#0E7C86] text-white min-h-[44px] px-5 rounded-xl font-semibold text-sm transition cursor-pointer"
             >
-              <RotateCcw className="w-4 h-4" />
-              <span>এই স্তর থেকেই আবার চেষ্টা করুন</span>
+              <RotateCcw className="w-4 h-4 shrink-0" />
+              <span>এই স্তর থেকেই খেলুন</span>
             </button>
             <button
+              type="button"
               onClick={handleFullRestart}
-              className="inline-flex items-center justify-center gap-2 bg-white hover:bg-stone-100 text-[#1A3636] border border-[#D6BD98] py-2.5 px-6 rounded-full font-bold text-xs transition cursor-pointer"
+              className="inline-flex items-center justify-center gap-2 bg-slate-100 hover:bg-slate-200 text-[#0F223A] min-h-[42px] px-5 rounded-xl font-semibold text-xs sm:text-sm transition cursor-pointer"
             >
               <span>শুরু থেকে খেলুন</span>
             </button>
             <button
+              type="button"
               onClick={onBackToHub}
-              className="text-xs text-stone-500 hover:text-stone-800 py-1"
+              className="text-xs font-medium text-slate-500 hover:text-[#0F223A] py-1.5 cursor-pointer"
             >
-              ফ্যামিলি গেমসে ফিরে যান
+              গেম মেনুতে ফিরুন
             </button>
           </div>
         </motion.div>
       )}
 
       {/* ----------------------------------------------------------------- */}
-      {/* VIEW 7: TRUNK UNLOCKING & MEMORY CUTSCENE */}
+      {/* VIEW 7: TRUNK UNLOCKING CUTSCENE */}
       {/* ----------------------------------------------------------------- */}
       {phase === 'trunk_open' && (
         <TrunkCutscene
@@ -1280,38 +1442,39 @@ export const FamilyRunnerGame: React.FC<FamilyRunnerGameProps> = ({
         />
       )}
 
-      {/* Quit Confirmation Dialog */}
+      {/* Quit Confirmation */}
       {showQuitConfirm && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/74">
-          <div className="bg-[#FAF9F6] border-2 border-[#D6BD98] rounded-3xl p-6 max-w-sm w-full text-center shadow-2xl">
-            <AlertTriangle className="w-10 h-10 text-amber-600 mx-auto mb-2" />
-            <h3 className="text-lg font-serif font-bold text-[#1A3636] mb-1">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#0F223A]/55">
+          <div className="bg-white border border-slate-200 rounded-2xl p-5 sm:p-6 max-w-sm w-full text-center shadow-xl">
+            <AlertTriangle className="w-8 h-8 text-amber-600 mx-auto mb-2" />
+            <h3 className="text-lg font-serif font-bold text-[#0F223A] mb-1 break-words">
               খেলা থেকে বের হতে চান?
             </h3>
-            <p className="text-xs text-[#736B65] mb-5">
-              এখন বের হলে বর্তমান অগ্রগতি সাময়িকভাবে মুছে যাবে।
+            <p className="text-xs text-slate-600 mb-5 break-words">
+              এখন বের হলে বর্তমান অগ্রগতি মুছে যাবে।
             </p>
-            <div className="flex gap-2 justify-center">
+            <div className="flex gap-2.5">
               <button
+                type="button"
                 onClick={() => setShowQuitConfirm(false)}
-                className="px-4 py-2 rounded-xl text-xs font-semibold bg-stone-200 text-stone-800 hover:bg-stone-300 cursor-pointer"
+                className="flex-1 min-h-[42px] px-4 rounded-xl text-xs sm:text-sm font-semibold bg-slate-100 hover:bg-slate-200 text-[#0F223A] cursor-pointer"
               >
-                খেলায় থাকুন
+                থাকুন
               </button>
               <button
+                type="button"
                 onClick={() => {
                   setShowQuitConfirm(false);
                   onBackToHub();
                 }}
-                className="px-4 py-2 rounded-xl text-xs font-semibold bg-[#C85A38] text-white hover:bg-rose-700 cursor-pointer shadow-sm"
+                className="flex-1 min-h-[42px] px-4 rounded-xl text-xs sm:text-sm font-semibold bg-rose-600 hover:bg-rose-700 text-white cursor-pointer"
               >
-                হ্যাঁ, বের হব
+                বের হব
               </button>
             </div>
           </div>
         </div>
       )}
-
     </div>
   );
 };

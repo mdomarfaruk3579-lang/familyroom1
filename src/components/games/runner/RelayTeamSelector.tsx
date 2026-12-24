@@ -113,167 +113,154 @@ export const RelayTeamSelector: React.FC<RelayTeamSelectorProps> = ({
   };
 
   return (
-    <div className="w-full max-w-4xl mx-auto py-3 px-3 sm:px-6">
+    <div className="w-full max-w-4xl mx-auto min-w-0">
       {/* Top Header */}
-      <div className="flex items-center justify-between mb-4">
+      <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
         <button
+          type="button"
           onClick={onBack}
-          className="inline-flex items-center gap-1.5 text-xs sm:text-sm font-semibold text-[#1A3636] hover:text-[#40534C] bg-white px-3.5 py-1.5 rounded-full border border-[#D6BD98]/60 shadow-2xs transition cursor-pointer"
+          className="inline-flex items-center gap-1.5 text-xs sm:text-sm font-medium text-[#0F223A] hover:text-[#0E7C86] py-2 pr-2 transition cursor-pointer shrink-0 whitespace-nowrap"
         >
-          <ArrowLeft className="w-4 h-4" /> অবতার সেটিংসে ফিরুন
+          <ArrowLeft className="w-4 h-4 shrink-0" />
+          <span>অবতার সেটিংস</span>
         </button>
 
-        <span className="text-xs font-semibold px-3 py-1 bg-[#D6BD98]/30 text-[#1A3636] rounded-full border border-[#D6BD98]">
-          ধাপ ২: ৪ প্রজন্মের রিলে দল
+        <span className="text-xs text-slate-500 whitespace-nowrap">
+          ধাপ ২ · রিলে দল
         </span>
       </div>
 
-      <div className="text-center mb-6">
-        <h2 className="text-2xl sm:text-3xl font-serif font-bold text-[#1A3636] mb-1">
-          ৪ প্রজন্মের রিলে দৌড়বিদ নির্বাচন
-        </h2>
-        <p className="text-xs sm:text-sm text-[#40534C] max-w-xl mx-auto leading-relaxed">
-          হারানো সিন্দুকের চাবি উদ্ধার করতে ১ প্রজন্ম থেকে আরেক প্রজন্মে মশাল হাতবদল হবে। আপনার পরিবারের সদস্যদের মধ্য থেকে প্রতিটি যুগের রানার বেছে নিন।
-        </p>
-      </div>
-
-      {/* 4 Generation Cards Grid */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
-        
-        {/* Gen 1: Self */}
-        <div className="bg-[#FAF9F6] border-2 border-emerald-600/70 rounded-2xl p-4 shadow-sm flex flex-col justify-between">
-          <div>
-            <div className="flex items-center justify-between mb-2">
-              <span className="text-[10px] font-bold bg-emerald-100 text-emerald-800 px-2 py-0.5 rounded-full">
-                ১ম প্রজন্ম
-              </span>
-              <span className="text-xs">🏃</span>
-            </div>
-            <h3 className="font-serif font-bold text-[#1A3636] text-base mb-0.5">
-              আপনি নিজে
-            </h3>
-            <p className="text-[11px] text-[#736B65] mb-3">বর্তমান - আধুনিক ঢাকা</p>
-
-            <div className="w-16 h-16 rounded-full mx-auto border-2 border-emerald-600 overflow-hidden bg-white mb-2 shadow-sm flex items-center justify-center">
-              {playerConfig.faceDataUrl ? (
-                <img
-                  src={playerConfig.faceDataUrl}
-                  alt="Player"
-                  className="w-full h-full object-cover"
-                />
-              ) : (
-                <span className="text-2xl">👤</span>
-              )}
-            </div>
-          </div>
-          <p className="text-[10px] text-center text-emerald-700 font-medium bg-emerald-50 py-1 rounded-lg">
-            কাস্টম অবতার সক্রিয়
+      <div className="rounded-2xl bg-white border border-slate-200 p-4 sm:p-6 shadow-[0_1px_2px_rgba(15,34,58,0.04)] min-w-0">
+        <div className="mb-5">
+          <h2 className="text-xl sm:text-2xl font-serif font-bold text-[#0F223A] break-words">
+            ৪ প্রজন্মের রিলে দল
+          </h2>
+          <p className="text-xs sm:text-sm text-slate-600 mt-1 leading-relaxed break-words">
+            প্রতিটি যুগের জন্য পরিবারের একজন সদস্য বেছে নিন।
           </p>
         </div>
 
-        {/* Gen 2: Parent */}
-        <div className="bg-[#FAF9F6] border-2 border-[#D6BD98] rounded-2xl p-4 shadow-sm flex flex-col justify-between">
-          <div>
-            <div className="flex items-center justify-between mb-2">
-              <span className="text-[10px] font-bold bg-amber-100 text-amber-800 px-2 py-0.5 rounded-full">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 mb-6">
+          {/* Gen 1: Self */}
+          <div className="bg-slate-50 border border-[#0E7C86]/60 rounded-xl p-3.5 flex flex-col justify-between min-w-0">
+            <div>
+              <div className="text-[11px] font-mono font-semibold text-[#0E7C86] mb-1">
+                ১ম প্রজন্ম
+              </div>
+              <h3 className="font-serif font-bold text-[#0F223A] text-base break-words">
+                আপনি নিজে
+              </h3>
+              <p className="text-[11px] text-slate-500 mb-3 break-words">বর্তমান · ঢাকা</p>
+
+              <div className="w-14 h-14 rounded-full mx-auto border border-slate-200 overflow-hidden bg-white mb-2 flex items-center justify-center">
+                {playerConfig.faceDataUrl ? (
+                  <img
+                    src={playerConfig.faceDataUrl}
+                    alt="Player"
+                    className="w-full h-full object-cover"
+                  />
+                ) : (
+                  <span className="text-xl" aria-hidden="true">👤</span>
+                )}
+              </div>
+            </div>
+            <p className="text-[11px] text-center text-[#0E7C86] font-medium">
+              কাস্টম অবতার
+            </p>
+          </div>
+
+          {/* Gen 2: Parent */}
+          <div className="bg-slate-50 border border-slate-200 rounded-xl p-3.5 flex flex-col justify-between min-w-0">
+            <div>
+              <div className="text-[11px] font-mono font-semibold text-slate-500 mb-1">
                 ২য় প্রজন্ম
-              </span>
-              <span className="text-xs">📻</span>
+              </div>
+              <h3 className="font-serif font-bold text-[#0F223A] text-base break-words">
+                পিতা / মাতা
+              </h3>
+              <p className="text-[11px] text-slate-500 mb-2.5 break-words">৯০-এর দশক</p>
+
+              <select
+                value={selectedParentId}
+                onChange={(e) => setSelectedParentId(e.target.value)}
+                className="w-full min-h-[40px] px-2.5 text-xs border border-slate-200 rounded-lg bg-white text-[#0F223A] focus:outline-none focus:border-[#0E7C86] mb-2"
+              >
+                {members.map((m) => (
+                  <option key={m.id} value={m.id}>
+                    {m.name} ({m.role || m.type})
+                  </option>
+                ))}
+              </select>
             </div>
-            <h3 className="font-serif font-bold text-[#1A3636] text-base mb-0.5">
-              পিতা / মাতা
-            </h3>
-            <p className="text-[11px] text-[#736B65] mb-2">৯০-এর দশক (অলিগলি)</p>
-
-            <select
-              value={selectedParentId}
-              onChange={(e) => setSelectedParentId(e.target.value)}
-              className="w-full p-2 text-xs border border-stone-300 rounded-xl bg-white mb-2 font-medium"
-            >
-              {members.map((m) => (
-                <option key={m.id} value={m.id}>
-                  {m.name} ({m.role || m.type})
-                </option>
-              ))}
-            </select>
+            <div className="text-[11px] text-slate-600 leading-snug break-words">
+              {members.find((m) => m.id === selectedParentId)?.name || 'সদস্য নির্বাচন করুন'}
+            </div>
           </div>
-          <div className="text-[10px] text-center text-stone-600 bg-stone-100 py-1 rounded-lg truncate">
-            {members.find((m) => m.id === selectedParentId)?.name || 'সদস্য নির্বাচন করুন'}
-          </div>
-        </div>
 
-        {/* Gen 3: Grandparent */}
-        <div className="bg-[#FAF9F6] border-2 border-[#D6BD98] rounded-2xl p-4 shadow-sm flex flex-col justify-between">
-          <div>
-            <div className="flex items-center justify-between mb-2">
-              <span className="text-[10px] font-bold bg-green-100 text-green-800 px-2 py-0.5 rounded-full">
+          {/* Gen 3: Grandparent */}
+          <div className="bg-slate-50 border border-slate-200 rounded-xl p-3.5 flex flex-col justify-between min-w-0">
+            <div>
+              <div className="text-[11px] font-mono font-semibold text-slate-500 mb-1">
                 ৩য় প্রজন্ম
-              </span>
-              <span className="text-xs">🌧️</span>
+              </div>
+              <h3 className="font-serif font-bold text-[#0F223A] text-base break-words">
+                দাদা / দাদি
+              </h3>
+              <p className="text-[11px] text-slate-500 mb-2.5 break-words">৬০-এর দশক</p>
+
+              <select
+                value={selectedGrandparentId}
+                onChange={(e) => setSelectedGrandparentId(e.target.value)}
+                className="w-full min-h-[40px] px-2.5 text-xs border border-slate-200 rounded-lg bg-white text-[#0F223A] focus:outline-none focus:border-[#0E7C86] mb-2"
+              >
+                {members.map((m) => (
+                  <option key={m.id} value={m.id}>
+                    {m.name} ({m.role || m.type})
+                  </option>
+                ))}
+              </select>
             </div>
-            <h3 className="font-serif font-bold text-[#1A3636] text-base mb-0.5">
-              দাদা / দাদি
-            </h3>
-            <p className="text-[11px] text-[#736B65] mb-2">৬০-এর দশক (মেঠোপথ)</p>
-
-            <select
-              value={selectedGrandparentId}
-              onChange={(e) => setSelectedGrandparentId(e.target.value)}
-              className="w-full p-2 text-xs border border-stone-300 rounded-xl bg-white mb-2 font-medium"
-            >
-              {members.map((m) => (
-                <option key={m.id} value={m.id}>
-                  {m.name} ({m.role || m.type})
-                </option>
-              ))}
-            </select>
+            <div className="text-[11px] text-slate-600 leading-snug break-words">
+              {members.find((m) => m.id === selectedGrandparentId)?.name || 'সদস্য নির্বাচন করুন'}
+            </div>
           </div>
-          <div className="text-[10px] text-center text-stone-600 bg-stone-100 py-1 rounded-lg truncate">
-            {members.find((m) => m.id === selectedGrandparentId)?.name || 'সদস্য নির্বাচন করুন'}
-          </div>
-        </div>
 
-        {/* Gen 4: Great-grandparent / Family Root */}
-        <div className="bg-[#FAF9F6] border-2 border-[#D6BD98] rounded-2xl p-4 shadow-sm flex flex-col justify-between">
-          <div>
-            <div className="flex items-center justify-between mb-2">
-              <span className="text-[10px] font-bold bg-rose-100 text-rose-800 px-2 py-0.5 rounded-full">
+          {/* Gen 4: Great-grandparent / Elder */}
+          <div className="bg-slate-50 border border-slate-200 rounded-xl p-3.5 flex flex-col justify-between min-w-0">
+            <div>
+              <div className="text-[11px] font-mono font-semibold text-slate-500 mb-1">
                 ৪র্থ প্রজন্ম
-              </span>
-              <span className="text-xs">⛵</span>
-            </div>
-            <h3 className="font-serif font-bold text-[#1A3636] text-base mb-0.5">
-              পূর্বপুরুষ / প্রপিতামহ
-            </h3>
-            <p className="text-[11px] text-[#736B65] mb-2">পুরনো দিন (নদীর ঘাট)</p>
+              </div>
+              <h3 className="font-serif font-bold text-[#0F223A] text-base break-words">
+                পূর্বপুরুষ
+              </h3>
+              <p className="text-[11px] text-slate-500 mb-2.5 break-words">পুরনো দিন</p>
 
-            <select
-              value={selectedElderId}
-              onChange={(e) => setSelectedElderId(e.target.value)}
-              className="w-full p-2 text-xs border border-stone-300 rounded-xl bg-white mb-2 font-medium"
-            >
-              {members.map((m) => (
-                <option key={m.id} value={m.id}>
-                  {m.name} ({m.role || m.type})
-                </option>
-              ))}
-            </select>
-          </div>
-          <div className="text-[10px] text-center text-stone-600 bg-stone-100 py-1 rounded-lg truncate">
-            {members.find((m) => m.id === selectedElderId)?.name || 'সদস্য নির্বাচন করুন'}
+              <select
+                value={selectedElderId}
+                onChange={(e) => setSelectedElderId(e.target.value)}
+                className="w-full min-h-[40px] px-2.5 text-xs border border-slate-200 rounded-lg bg-white text-[#0F223A] focus:outline-none focus:border-[#0E7C86] mb-2"
+              >
+                {members.map((m) => (
+                  <option key={m.id} value={m.id}>
+                    {m.name} ({m.role || m.type})
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div className="text-[11px] text-slate-600 leading-snug break-words">
+              {members.find((m) => m.id === selectedElderId)?.name || 'সদস্য নির্বাচন করুন'}
+            </div>
           </div>
         </div>
 
-      </div>
-
-      {/* Start Button */}
-      <div className="text-center pt-2">
         <button
+          type="button"
           onClick={handleStartRelay}
-          className="inline-flex items-center gap-2 bg-[#1A3636] hover:bg-[#40534C] text-white text-sm sm:text-base font-bold py-3.5 px-8 rounded-full shadow-lg hover:shadow-xl hover:scale-105 active:scale-95 transition-all cursor-pointer"
+          className="w-full sm:w-auto sm:mx-auto flex items-center justify-center gap-2 bg-[#0F223A] hover:bg-[#0E7C86] text-white text-sm font-semibold min-h-[46px] px-8 rounded-xl transition cursor-pointer"
         >
-          <Play className="w-5 h-5 fill-white text-white" />
-          <span>ফ্যামিলি রানার শুরু করুন!</span>
+          <Play className="w-4 h-4 fill-current shrink-0" />
+          <span>ফ্যামিলি রানার শুরু করুন</span>
         </button>
       </div>
     </div>

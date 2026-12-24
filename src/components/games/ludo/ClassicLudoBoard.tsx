@@ -139,26 +139,33 @@ const RealPawn: React.FC<RealPawnProps> = ({
   return (
     <motion.button
       type="button"
-      whileHover={isMovable ? { scale: 1.18 } : undefined}
-      whileTap={isMovable ? { scale: 0.9 } : undefined}
+      whileHover={isMovable ? { scale: 1.2, y: -2 } : undefined}
+      whileTap={isMovable ? { scale: 0.92 } : undefined}
       onClick={isMovable ? onClick : undefined}
       disabled={!isMovable}
       className={`relative rounded-full flex items-center justify-center font-bold text-white transition-all select-none ${dims} ${
         isMovable
-          ? 'ring-2 sm:ring-4 ring-amber-400 z-30 cursor-pointer animate-bounce shadow-lg scale-110'
-          : 'cursor-default shadow-xs'
+          ? 'ring-2 sm:ring-[3px] ring-amber-300 ring-offset-1 ring-offset-amber-950/20 z-30 cursor-pointer animate-bounce scale-110'
+          : 'cursor-default'
       }`}
       style={{
-        background: `radial-gradient(circle at 35% 28%, ${config.lightHex} 0%, ${config.hex} 65%, ${config.darkHex} 100%)`,
+        background: `radial-gradient(circle at 32% 24%, #ffffff 0%, ${config.lightHex} 22%, ${config.hex} 62%, ${config.darkHex} 100%)`,
         border: `1.5px solid ${config.darkHex}`,
         boxShadow: isMovable
-          ? '0 0 12px rgba(245, 158, 11, 0.95), 0 3px 6px rgba(0,0,0,0.45)'
-          : '0 2px 4px rgba(0,0,0,0.3)',
+          ? `0 0 14px rgba(251, 191, 36, 0.95), 0 5px 8px rgba(15,10,5,0.55), inset 0 -3px 5px rgba(0,0,0,0.42), inset 0 2px 3px rgba(255,255,255,0.65)`
+          : `0 3px 5px rgba(15,10,5,0.45), inset 0 -3px 4px rgba(0,0,0,0.38), inset 0 2px 2px rgba(255,255,255,0.55)`,
       }}
     >
-      {/* 3D Specular Highlight */}
-      <span className="absolute top-[8%] left-[18%] w-[35%] h-[35%] rounded-full bg-white/70 pointer-events-none blur-[0.3px]" />
-      <span className="relative z-10 drop-shadow-[0_1px_1px_rgba(0,0,0,0.8)]">
+      {/* Inner molded collar ring for realistic tactile pawn feel */}
+      <span
+        className="absolute inset-[18%] rounded-full border border-white/45 pointer-events-none"
+        style={{
+          background: `radial-gradient(circle at 35% 30%, ${config.lightHex} 0%, ${config.hex} 75%, ${config.darkHex} 100%)`,
+        }}
+      />
+      {/* Glossy enamel specular dot */}
+      <span className="absolute top-[10%] left-[20%] w-[30%] h-[24%] rounded-full bg-white/85 pointer-events-none -rotate-12" />
+      <span className="relative z-10 drop-shadow-[0_1px_1.5px_rgba(0,0,0,0.9)] leading-none">
         {label || ''}
       </span>
     </motion.button>
@@ -273,9 +280,15 @@ export const ClassicLudoBoard: React.FC<ClassicLudoBoardProps> = ({
 
     return (
       <div className="w-full max-w-[430px] sm:max-w-[480px] mx-auto select-none">
-        {/* Wooden Bezel Frame */}
-        <div className="bg-gradient-to-br from-[#2D1B10] via-[#3E2718] to-[#1E110A] p-2 sm:p-3 rounded-3xl border-2 sm:border-4 border-[#D6BD98] shadow-2xl">
-          <div className="relative aspect-square w-full rounded-2xl bg-[#FFFDF8] border-2 border-stone-900 shadow-inner overflow-hidden">
+        {/* Handcrafted Walnut & Brass Board Frame */}
+        <div
+          className="p-2 sm:p-3 rounded-2xl border border-[#8c5d30]/70"
+          style={{
+            background: 'linear-gradient(145deg, #5c3416 0%, #3b1e0a 55%, #271205 100%)',
+            boxShadow: '0 18px 34px -12px rgba(15, 23, 42, 0.45), inset 0 1px 1px rgba(255, 224, 178, 0.25)',
+          }}
+        >
+          <div className="relative aspect-square w-full rounded-xl bg-[#FAF3E3] border-2 border-[#c69c5d] shadow-[inset_0_2px_10px_rgba(59,30,10,0.28)] overflow-hidden">
             
             {/* SVG Real Multi-Player Track & Central Star */}
             <svg viewBox="0 0 1000 1000" className="w-full h-full">
@@ -523,17 +536,15 @@ export const ClassicLudoBoard: React.FC<ClassicLudoBoardProps> = ({
         </div>
 
         {/* Movable Tokens Quick Picker */}
-        <div className="mt-2.5 p-2 bg-white rounded-2xl border border-amber-300 shadow-xs">
-          <div className="flex items-center justify-between mb-1 px-1">
-            <span className="text-xs font-bold text-stone-800 truncate">
-              {activePlayer.isAi ? (
-                <span className="text-indigo-600 font-bold">🤖 {activePlayer.name} (রোবট) চাল দিচ্ছে...</span>
-              ) : (
-                <span className="text-emerald-700 font-bold">👤 আপনার চাল! ঘুঁটিতে ট্যাপ করুন</span>
-              )}
+        <div className="mt-2.5 p-2.5 bg-slate-50 rounded-xl border border-slate-200">
+          <div className="flex flex-wrap items-center justify-between gap-1.5 mb-2 px-0.5">
+            <span className="text-xs font-semibold text-[#0F223A] break-words min-w-0">
+              {activePlayer.isAi
+                ? `${activePlayer.name} (AI) চাল দিচ্ছে...`
+                : 'আপনার চাল — ঘুঁটিতে ট্যাপ করুন'}
             </span>
             {diceValue && (
-              <span className="text-[10px] font-bold px-2 py-0.2 rounded-full bg-amber-400 text-stone-950 font-mono">
+              <span className="text-[11px] font-mono font-semibold text-[#0E7C86] shrink-0 whitespace-nowrap">
                 {diceValue} ঘর
               </span>
             )}
@@ -547,22 +558,18 @@ export const ClassicLudoBoard: React.FC<ClassicLudoBoardProps> = ({
               return (
                 <button
                   key={tok.id}
+                  type="button"
                   disabled={!isMovable}
                   onClick={() => onTokenClick(tok)}
-                  className={`p-1.5 rounded-xl border text-left flex items-center justify-between text-xs transition-all ${
+                  className={`min-h-[40px] p-2 rounded-lg border text-left flex items-center justify-between gap-1.5 text-[11px] transition-colors min-w-0 ${
                     isMovable
-                      ? 'border-amber-400 bg-amber-50 ring-2 ring-amber-400 cursor-pointer shadow-xs animate-pulse font-bold'
-                      : 'border-stone-200 bg-stone-50 opacity-60 cursor-not-allowed'
+                      ? 'border-[#0E7C86] bg-white text-[#0F223A] cursor-pointer font-semibold'
+                      : 'border-slate-200 bg-slate-100/70 text-slate-400 cursor-not-allowed'
                   }`}
                 >
-                  <span className="truncate">
-                    ঘুঁটি {idx + 1}: {isDone ? 'হোমে 🏆' : inYard ? (isMovable ? 'মাঠে নামান (৬)' : 'ঘরে বন্দী') : `ঘর ${tok.position}`}
+                  <span className="break-words leading-snug min-w-0">
+                    ঘুঁটি {idx + 1}: {isDone ? 'হোমে' : inYard ? (isMovable ? 'নামান' : 'ঘরে') : `ঘর ${tok.position}`}
                   </span>
-                  {isMovable && (
-                    <span className="text-[9px] bg-amber-400 text-stone-950 px-1.5 py-0.2 rounded font-bold">
-                      ট্যাপ
-                    </span>
-                  )}
                 </button>
               );
             })}
@@ -759,10 +766,17 @@ export const ClassicLudoBoard: React.FC<ClassicLudoBoardProps> = ({
   };
 
   return (
-    <div className="w-full max-w-[420px] sm:max-w-[470px] mx-auto select-none">
-      <div className="bg-gradient-to-br from-[#2D1B10] via-[#3E2718] to-[#1E110A] p-2 sm:p-3 rounded-3xl border-2 sm:border-4 border-[#D6BD98] shadow-2xl">
+    <div className="w-full max-w-[430px] sm:max-w-[480px] mx-auto select-none">
+      {/* Handcrafted Walnut & Brass Ludo Board Frame */}
+      <div
+        className="p-2 sm:p-3 rounded-2xl border border-[#8c5d30]/70"
+        style={{
+          background: 'linear-gradient(145deg, #5c3416 0%, #3b1e0a 55%, #271205 100%)',
+          boxShadow: '0 18px 34px -12px rgba(15, 23, 42, 0.45), inset 0 1px 1px rgba(255, 224, 178, 0.25)',
+        }}
+      >
         <div
-          className="relative aspect-square w-full rounded-2xl bg-[#FFFDF8] border-2 border-stone-900 shadow-inner overflow-hidden"
+          className="relative aspect-square w-full rounded-xl bg-[#FAF3E3] border-2 border-[#c69c5d] shadow-[inset_0_2px_10px_rgba(59,30,10,0.28)] overflow-hidden"
           style={{
             display: 'grid',
             gridTemplateColumns: 'repeat(15, minmax(0, 1fr))',
@@ -846,24 +860,22 @@ export const ClassicLudoBoard: React.FC<ClassicLudoBoardProps> = ({
       </div>
 
       {/* Movable Tokens Quick Picker */}
-      <div className="mt-2.5 p-2.5 bg-white rounded-2xl border border-amber-300 shadow-xs">
-        <div className="flex items-center justify-between mb-1.5 px-0.5">
+      <div className="mt-2.5 p-2.5 bg-slate-50 rounded-xl border border-slate-200">
+        <div className="flex flex-wrap items-center justify-between gap-1.5 mb-2 px-0.5">
           <div className="flex items-center gap-1.5 min-w-0">
             <span
               className="w-2.5 h-2.5 rounded-full shrink-0"
               style={{ backgroundColor: COLOR_CONFIGS[activePlayer.color]?.hex }}
             />
-            <span className="text-[11px] sm:text-xs font-bold text-stone-800 truncate">
-              {activePlayer.isAi ? (
-                <span className="text-indigo-600 font-bold">🤖 {activePlayer.name} (রোবট) চাল দিচ্ছে...</span>
-              ) : (
-                <span className="text-emerald-700 font-bold">👤 আপনার চাল! ঘুঁটিতে ট্যাপ করুন</span>
-              )}
+            <span className="text-xs font-semibold text-[#0F223A] break-words min-w-0">
+              {activePlayer.isAi
+                ? `${activePlayer.name} (AI) চাল দিচ্ছে...`
+                : 'আপনার চাল — ঘুঁটিতে ট্যাপ করুন'}
             </span>
           </div>
           {diceValue && (
-            <span className="text-[10px] font-bold px-2 py-0.2 rounded-full bg-amber-400 text-stone-950 font-mono shrink-0 shadow-2xs">
-              চাল: {diceValue} ঘর
+            <span className="text-[11px] font-mono font-semibold text-[#0E7C86] shrink-0 whitespace-nowrap">
+              {diceValue} ঘর
             </span>
           )}
         </div>
@@ -880,33 +892,32 @@ export const ClassicLudoBoard: React.FC<ClassicLudoBoardProps> = ({
               return (
                 <button
                   key={tok.id}
+                  type="button"
                   disabled={!isMovable}
                   onClick={() => onTokenClick(tok)}
-                  className={`p-1.5 sm:p-2 rounded-xl border text-left flex items-center justify-between transition-all ${
+                  className={`min-h-[42px] p-2 rounded-lg border text-left flex items-center gap-2 transition-colors min-w-0 ${
                     isMovable
-                      ? 'border-amber-400 bg-amber-50 ring-1 sm:ring-2 ring-amber-400 cursor-pointer shadow-xs animate-pulse font-bold'
+                      ? 'border-[#0E7C86] bg-white text-[#0F223A] cursor-pointer font-semibold'
                       : isDone
-                      ? 'border-emerald-200 bg-emerald-50 opacity-70 cursor-default'
-                      : 'border-stone-200 bg-stone-50 opacity-50 cursor-not-allowed'
+                      ? 'border-emerald-200 bg-emerald-50 text-emerald-800 cursor-default'
+                      : 'border-slate-200 bg-slate-100/70 text-slate-400 cursor-not-allowed'
                   }`}
                 >
-                  <div className="flex items-center gap-1.5 min-w-0">
-                    <span
-                      className="w-4 h-4 rounded-full text-white text-[9px] font-bold flex items-center justify-center shrink-0 shadow-2xs"
-                      style={{ backgroundColor: COLOR_CONFIGS[activePlayer.color]?.hex }}
-                    >
-                      {idx + 1}
-                    </span>
-                    <span className="text-[10px] sm:text-[11px] font-semibold text-stone-800 truncate">
-                      {isDone ? 'হোমে 🏆' : inYard ? (isMovable ? 'মাঠে নামান' : 'ঘরে বন্দী') : `ঘর ${tok.position} ➔ ${target}`}
-                    </span>
-                  </div>
-
-                  {isMovable && (
-                    <span className="text-[9px] font-bold bg-amber-400 text-stone-950 px-1.5 py-0.2 rounded shrink-0 shadow-2xs">
-                      ট্যাপ ➔
-                    </span>
-                  )}
+                  <span
+                    className="w-4 h-4 rounded-full text-white text-[9px] font-bold flex items-center justify-center shrink-0"
+                    style={{ backgroundColor: COLOR_CONFIGS[activePlayer.color]?.hex }}
+                  >
+                    {idx + 1}
+                  </span>
+                  <span className="text-[11px] leading-snug break-words min-w-0">
+                    {isDone
+                      ? 'হোমে পৌঁছেছে'
+                      : inYard
+                      ? isMovable
+                        ? 'মাঠে নামান'
+                        : 'ঘরে আছে'
+                      : `${tok.position} → ${target}`}
+                  </span>
                 </button>
               );
             })}

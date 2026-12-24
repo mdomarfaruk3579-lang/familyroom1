@@ -23,9 +23,11 @@ export interface CharacterRig {
   rightShoe: THREE.Mesh;
   baton: THREE.Group;
   dustParticles: THREE.Points;
+  contactShadow: THREE.Mesh;
   setBatonVisible: (visible: boolean) => void;
   updateFaceTexture: (textureUrl: string | null) => void;
   updateDust: (delta: number, isMoving: boolean) => void;
+  updateContactShadow: (jumpHeight: number) => void;
 }
 
 /**
@@ -239,11 +241,28 @@ export function createCharacter(config: RunnerConfig, hasBaton = true): Characte
   body.add(torsoGroup);
 
   const torsoWidth = isFemale ? 0.42 : 0.48;
-  const torsoChestGeo = new THREE.BoxGeometry(torsoWidth, 0.68, 0.28);
+  const torsoChestGeo = new THREE.BoxGeometry(torsoWidth, 0.66, 0.28);
   const torso = new THREE.Mesh(torsoChestGeo, outfitMaterial);
   torso.castShadow = true;
   torso.receiveShadow = true;
   torsoGroup.add(torso);
+
+  // Rounded athletic shoulder caps for natural silhouette
+  [-torsoWidth / 2 - 0.01, torsoWidth / 2 + 0.01].forEach((sx) => {
+    const cap = new THREE.Mesh(new THREE.SphereGeometry(0.115, 10, 10), outfitMaterial);
+    cap.position.set(sx, 0.26, 0);
+    cap.scale.set(0.95, 0.9, 1.08);
+    cap.castShadow = true;
+    torsoGroup.add(cap);
+  });
+
+  // Subtle waist hem trim (Panjabi / Shirt finish)
+  const hemTrim = new THREE.Mesh(
+    new THREE.BoxGeometry(torsoWidth + 0.02, 0.045, 0.3),
+    goldZariMaterial
+  );
+  hemTrim.position.set(0, -0.31, 0);
+  torsoGroup.add(hemTrim);
 
   // Mandarin Stand Collar (পাঞ্জাবি / শার্টের কলার)
   const collarGeo = new THREE.CylinderGeometry(0.13, 0.14, 0.08, 16);
@@ -559,6 +578,38 @@ export function createCharacter(config: RunnerConfig, hasBaton = true): Characte
     dustParticles.geometry.attributes.position.needsUpdate = true;
   };
 
+  // 9. Soft Radial Contact Shadow Plane (grounds runner cleanly on track)
+  const shadowCanvas = document.createElement('canvas');
+  shadowCanvas.width = 128;
+  shadowCanvas.height = 128;
+  const sCtx = shadowCanvas.getContext('2d');
+  if (sCtx) {
+    const grad = sCtx.createRadialGradient(64, 64, 8, 64, 64, 60);
+    grad.addColorStop(0, 'rgba(0,0,0,0.52)');
+    grad.addColorStop(0.55, 'rgba(0,0,0,0.24)');
+    grad.addColorStop(1, 'rgba(0,0,0,0)');
+    sCtx.fillStyle = grad;
+    sCtx.fillRect(0, 0, 128, 128);
+  }
+  const shadowTex = new THREE.CanvasTexture(shadowCanvas);
+  const shadowMat = new THREE.MeshBasicMaterial({
+    map: shadowTex,
+    transparent: true,
+    depthWrite: false,
+    opacity: 0.75,
+  });
+  const contactShadow = new THREE.Mesh(new THREE.PlaneGeometry(1.15, 0.9), shadowMat);
+  contactShadow.rotation.x = -Math.PI / 2;
+  contactShadow.position.set(0, 0.015, 0);
+  root.add(contactShadow);
+
+  const updateContactShadow = (jumpHeight: number) => {
+    const clamped = Math.max(0, Math.min(jumpHeight, 2.2));
+    const scale = 1 - clamped * 0.24;
+    contactShadow.scale.set(scale, scale, 1);
+    shadowMat.opacity = 0.78 - clamped * 0.28;
+  };
+
   return {
     root,
     body,
@@ -581,9 +632,11 @@ export function createCharacter(config: RunnerConfig, hasBaton = true): Characte
     rightShoe,
     baton,
     dustParticles,
+    contactShadow,
     setBatonVisible,
     updateFaceTexture,
     updateDust,
+    updateContactShadow,
   };
 }
 

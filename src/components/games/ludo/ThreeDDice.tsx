@@ -102,23 +102,23 @@ export const ThreeDDice: React.FC<ThreeDDiceProps> = ({
         {/* Soft Dynamic Floor Shadow */}
         <motion.div
           animate={isRolling ? {
-            scale: [1, 0.72, 1.08, 0.65, 1],
-            opacity: [0.42, 0.2, 0.48, 0.22, 0.42],
+            scale: [1, 0.58, 1.12, 0.55, 1],
+            opacity: [0.46, 0.18, 0.5, 0.18, 0.44],
           } : {
             scale: 1,
-            opacity: 0.36,
+            opacity: 0.4,
           }}
-          transition={isRolling ? { duration: 0.55, repeat: Infinity, ease: 'easeInOut' } : { duration: 0.25 }}
-          className="absolute bottom-1 w-12 h-3 bg-stone-950/45 rounded-full blur-[3px] pointer-events-none -z-0"
+          transition={isRolling ? { duration: 0.48, repeat: Infinity, ease: 'easeInOut' } : { duration: 0.25 }}
+          className="absolute bottom-0.5 w-14 h-3.5 bg-stone-950/55 rounded-full blur-[4px] pointer-events-none -z-0"
         />
 
-        {/* 3D Cube */}
+        {/* 3D Ivory-Pearl Acrylic Cube */}
         <motion.div
           animate={isRolling ? {
-            rotateX: [0, 180, 360, 540, 720],
-            rotateY: [0, 270, 540, 810, 1080],
-            rotateZ: [0, 45, 90, 135, 180],
-            y: [-2, -16, -4, -12, 0],
+            rotateX: [0, 195, 390, 560, 720],
+            rotateY: [0, 260, 520, 800, 1080],
+            rotateZ: [0, 50, 110, 155, 180],
+            y: [-2, -24, -4, -18, 0],
           } : {
             rotateX: targetRot.x,
             rotateY: targetRot.y,
@@ -126,13 +126,13 @@ export const ThreeDDice: React.FC<ThreeDDiceProps> = ({
             y: 0,
           }}
           transition={isRolling ? {
-            duration: 0.55,
+            duration: 0.48,
             repeat: Infinity,
             ease: 'linear',
           } : {
             type: 'spring',
-            stiffness: 310,
-            damping: 22,
+            stiffness: 360,
+            damping: 20,
           }}
           style={{
             width: size,
@@ -215,22 +215,21 @@ export const ThreeDDice: React.FC<ThreeDDiceProps> = ({
         </motion.div>
       </div>
 
-      {/* Tactile Roll Button */}
-      <motion.button
-        whileHover={!disabled && !isRolling ? { scale: 1.04 } : {}}
-        whileTap={!disabled && !isRolling ? { scale: 0.96 } : {}}
+      {/* Roll Button */}
+      <button
+        type="button"
         disabled={disabled || isRolling}
         onClick={onRoll}
-        className={`mt-1.5 px-3 py-1 rounded-full text-[11px] font-bold transition-all shadow-xs cursor-pointer flex items-center gap-1.5 ${
+        className={`mt-1.5 px-3 min-h-[30px] rounded-lg text-[11px] font-semibold transition-colors cursor-pointer whitespace-nowrap ${
           disabled
-            ? 'bg-stone-200 text-stone-400 cursor-not-allowed'
+            ? 'bg-slate-200 text-slate-400 cursor-not-allowed'
             : isRolling
-            ? 'bg-amber-400 text-stone-950 animate-pulse'
-            : 'bg-[#0F223A] hover:bg-[#0E5D68] text-amber-200 ring-1 ring-amber-400/40'
+            ? 'bg-[#0E7C86] text-white'
+            : 'bg-[#0F223A] hover:bg-[#0E7C86] text-white'
         }`}
       >
-        <span>{isRolling ? 'ঘুরছে...' : 'ছক্কা দিন'}</span>
-      </motion.button>
+        {isRolling ? 'ঘুরছে...' : 'ছক্কা দিন'}
+      </button>
     </div>
   );
 };
