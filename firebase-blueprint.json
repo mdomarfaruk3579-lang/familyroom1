@@ -171,6 +171,45 @@
           "type": "number"
         }
       }
+    },
+    "DigitalInvitation": {
+      "title": "Digital Invitation",
+      "description": "A published shareable digital invitation link created in Invitation Studio.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "shareSlug": { "type": "string" },
+        "title": { "type": "string" },
+        "categoryId": { "type": "string" },
+        "ownerUid": { "type": "string" },
+        "ownerName": { "type": "string" },
+        "ownerEmail": { "type": "string" },
+        "status": { "type": "string", "enum": ["draft", "published", "archived"] },
+        "eventDate": { "type": "string" },
+        "viewCount": { "type": "number" },
+        "digitalData": { "type": "object" },
+        "createdAt": { "type": "string" },
+        "updatedAt": { "type": "string" }
+      },
+      "required": ["id", "shareSlug", "title", "status", "digitalData", "updatedAt"]
+    },
+    "InvitationRsvp": {
+      "title": "Invitation RSVP",
+      "description": "A guest RSVP submission for a published digital invitation.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "invitationId": { "type": "string" },
+        "invitationTitle": { "type": "string" },
+        "shareSlug": { "type": "string" },
+        "guestName": { "type": "string" },
+        "phone": { "type": "string" },
+        "status": { "type": "string", "enum": ["attending", "declined", "maybe"] },
+        "guestCount": { "type": "number" },
+        "message": { "type": "string" },
+        "submittedAt": { "type": "string" }
+      },
+      "required": ["id", "invitationId", "guestName", "status", "guestCount", "submittedAt"]
     }
   },
   "firestore": {
@@ -197,6 +236,18 @@
         "$ref": "DeveloperProfile"
       },
       "description": "Stores developer profile information."
+    },
+    "/digital_invitations/{invitationId}": {
+      "schema": {
+        "$ref": "DigitalInvitation"
+      },
+      "description": "Stores published shareable digital invitations for /invite/:slug and Admin Dashboard."
+    },
+    "/invitation_rsvps/{rsvpId}": {
+      "schema": {
+        "$ref": "InvitationRsvp"
+      },
+      "description": "Stores guest RSVP submissions for digital invitations."
     }
   }
 }

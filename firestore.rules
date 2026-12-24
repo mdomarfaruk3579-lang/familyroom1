@@ -84,6 +84,45 @@ service cloud.firestore {
              data.createdAt is number;
     }
 
+    function isValidDigitalInvitation(data) {
+      let allowedFields = ['id', 'shareSlug', 'title', 'categoryId', 'ownerUid', 'ownerName', 'ownerEmail', 'status', 'eventDate', 'viewCount', 'digitalData', 'createdAt', 'updatedAt', 'kind', 'sizePreset', 'isFavorite', 'templateId'];
+      return data.keys().hasOnly(allowedFields) &&
+             data.keys().hasAll(['id', 'shareSlug', 'title', 'status', 'digitalData', 'updatedAt']) &&
+             data.id is string && data.id.size() > 0 && data.id.size() <= 120 &&
+             data.shareSlug is string && data.shareSlug.size() >= 2 && data.shareSlug.size() <= 100 &&
+             data.title is string && data.title.size() > 0 && data.title.size() <= 200 &&
+             data.status in ['draft', 'published', 'archived'] &&
+             data.digitalData is map &&
+             data.updatedAt is string && data.updatedAt.size() <= 60 &&
+             (!('categoryId' in data) || (data.categoryId is string && data.categoryId.size() <= 80)) &&
+             (!('ownerUid' in data) || (data.ownerUid is string && data.ownerUid.size() <= 120)) &&
+             (!('ownerName' in data) || (data.ownerName is string && data.ownerName.size() <= 150)) &&
+             (!('ownerEmail' in data) || (data.ownerEmail is string && data.ownerEmail.size() <= 180)) &&
+             (!('eventDate' in data) || (data.eventDate is string && data.eventDate.size() <= 60)) &&
+             (!('viewCount' in data) || (data.viewCount is number && data.viewCount >= 0)) &&
+             (!('createdAt' in data) || (data.createdAt is string && data.createdAt.size() <= 60)) &&
+             (!('kind' in data) || (data.kind is string && data.kind == 'digital')) &&
+             (!('sizePreset' in data) || (data.sizePreset is string && data.sizePreset.size() <= 30)) &&
+             (!('isFavorite' in data) || data.isFavorite is bool) &&
+             (!('templateId' in data) || (data.templateId is string && data.templateId.size() <= 100));
+    }
+
+    function isValidInvitationRsvp(data) {
+      let allowedFields = ['id', 'invitationId', 'invitationTitle', 'shareSlug', 'guestName', 'phone', 'status', 'guestCount', 'message', 'submittedAt'];
+      return data.keys().hasOnly(allowedFields) &&
+             data.keys().hasAll(['id', 'invitationId', 'guestName', 'status', 'guestCount', 'submittedAt']) &&
+             data.id is string && data.id.size() > 0 && data.id.size() <= 120 &&
+             data.invitationId is string && data.invitationId.size() > 0 && data.invitationId.size() <= 120 &&
+             data.guestName is string && data.guestName.size() > 0 && data.guestName.size() <= 150 &&
+             data.status in ['attending', 'declined', 'maybe'] &&
+             data.guestCount is number && data.guestCount >= 0 && data.guestCount <= 50 &&
+             data.submittedAt is string && data.submittedAt.size() <= 60 &&
+             (!('invitationTitle' in data) || (data.invitationTitle is string && data.invitationTitle.size() <= 200)) &&
+             (!('shareSlug' in data) || (data.shareSlug is string && data.shareSlug.size() <= 100)) &&
+             (!('phone' in data) || (data.phone is string && data.phone.size() <= 40)) &&
+             (!('message' in data) || (data.message is string && data.message.size() <= 1000));
+    }
+
     match /users/{userId} {
       allow read: if isAuthenticated() && (request.auth.uid == userId || isAdmin());
       allow create, update: if isAuthenticated() && request.auth.uid == userId;
@@ -111,6 +150,19 @@ service cloud.firestore {
     match /developer_profile/{docId} {
       allow read: if true;
       allow create, update: if isValidDeveloperProfile(request.resource.data);
+      allow delete: if true;
+    }
+
+    match /digital_invitations/{invitationId} {
+      allow read: if true;
+      allow create, update: if isValidDigitalInvitation(request.resource.data);
+      allow delete: if true;
+    }
+
+    match /invitation_rsvps/{rsvpId} {
+      allow read: if true;
+      allow create: if isValidInvitationRsvp(request.resource.data);
+      allow update: if isValidInvitationRsvp(request.resource.data);
       allow delete: if true;
     }
   }
