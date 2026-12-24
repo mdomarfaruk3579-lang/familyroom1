@@ -304,81 +304,51 @@ export const FamilyTreePdfDownloader = forwardRef<FamilyTreePdfDownloaderRef, Fa
     const waitForPaint = () =>
       new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
 
-    const ensureBengaliFontsLoaded = async () => {
-      if (typeof document === 'undefined' || !document.fonts) return;
-      try {
-        await Promise.allSettled([
-          document.fonts.load('400 14px "Hind Siliguri"'),
-          document.fonts.load('500 14px "Hind Siliguri"'),
-          document.fonts.load('600 16px "Hind Siliguri"'),
-          document.fonts.load('700 18px "Hind Siliguri"'),
-          document.fonts.load('600 20px "Noto Serif Bengali"'),
-          document.fonts.load('700 28px "Noto Serif Bengali"'),
-        ]);
-        await document.fonts.ready;
-      } catch {}
-    };
-
-    const getPdfFontEmbedCss = async (node: HTMLDivElement): Promise<string | undefined> => {
-      try {
-        const { getFontEmbedCSS } = await import('html-to-image');
-        const css = await getFontEmbedCSS(node, { preferredFontFormat: 'woff2' });
-        if (css && css.length > 0) return css;
-      } catch {}
-      try {
-        const fontUrl =
-          'https://fonts.googleapis.com/css2?family=Hind+Siliguri:wght@400;500;600;700&family=Noto+Serif+Bengali:wght@600;700&display=swap';
-        const res = await fetch(fontUrl);
-        if (res.ok) return await res.text();
-      } catch {}
-      return undefined;
-    };
-
-    const capturePage = async (
-      node: HTMLDivElement,
-      label: string,
-      fontEmbedCSS?: string
-    ): Promise<{ dataUrl: string; format: 'PNG' | 'JPEG' }> => {
-      const { toPng, toJpeg } = await import('html-to-image');
+    const capturePage = async (node: HTMLDivElement, label: string): Promise<string> => {
+      const { toJpeg } = await import('html-to-image');
+      if (typeof document !== 'undefined' && document.fonts?.ready) {
+        try {
+          await document.fonts.ready;
+        } catch {}
+      }
       await waitForPaint();
 
       const captureWidth = 1500;
-      const captureHeight = Math.max(1060, Math.ceil(node.scrollHeight));
+      const captureHeight = Math.max(1040, node.scrollHeight);
 
       const baseOptions = {
+        quality: 0.96,
         backgroundColor: '#FAF8F4',
         width: captureWidth,
         height: captureHeight,
         canvasWidth: captureWidth * 2,
         canvasHeight: captureHeight * 2,
-        pixelRatio: 2,
-        skipAutoScale: true,
-        cacheBust: false,
-        fontEmbedCSS,
         style: {
           margin: '0',
           opacity: '1',
-          visibility: 'visible',
           transform: 'none',
-          fontFamily: "'Hind Siliguri', sans-serif",
-          lineHeight: '1.5',
+          fontFamily: "'Hind Siliguri', 'Noto Sans Bengali', sans-serif",
           WebkitFontSmoothing: 'antialiased',
         } as Record<string, string>,
+        skipAutoScale: true,
       };
 
       try {
-        const dataUrl = await toPng(node, baseOptions);
-        return { dataUrl, format: 'PNG' };
-      } catch (err) {
-        console.warn(`PNG capture failed for ${label}, retrying JPEG:`, err);
-        const dataUrl = await toJpeg(node, {
+        return await toJpeg(node, {
           ...baseOptions,
-          quality: 0.96,
-          pixelRatio: 1.75,
-          canvasWidth: Math.round(captureWidth * 1.75),
-          canvasHeight: Math.round(captureHeight * 1.75),
+          pixelRatio: 2,
+          cacheBust: true,
         });
-        return { dataUrl, format: 'JPEG' };
+      } catch (err) {
+        console.warn(`Retrying ${label} without cacheBust:`, err);
+        return await toJpeg(node, {
+          ...baseOptions,
+          quality: 0.93,
+          pixelRatio: 1.5,
+          canvasWidth: Math.round(captureWidth * 1.5),
+          canvasHeight: Math.round(captureHeight * 1.5),
+          cacheBust: false,
+        });
       }
     };
 
@@ -395,21 +365,18 @@ export const FamilyTreePdfDownloader = forwardRef<FamilyTreePdfDownloaderRef, Fa
         if (!page1Ref.current || !page2Ref.current || !page3Ref.current) return false;
 
         try {
-          await ensureBengaliFontsLoaded();
-          const fontEmbedCSS = await getPdfFontEmbedCss(page1Ref.current);
+          const imgData1 = await capturePage(page1Ref.current, 'Page 1');
+          const imgData2 = await capturePage(page2Ref.current, 'Page 2');
+          const imgData3 = await capturePage(page3Ref.current, 'Page 3');
 
-          const shot1 = await capturePage(page1Ref.current, 'Page 1', fontEmbedCSS);
-          const shot2 = await capturePage(page2Ref.current, 'Page 2', fontEmbedCSS);
-          const shot3 = await capturePage(page3Ref.current, 'Page 3', fontEmbedCSS);
-
-          if (!shot1.dataUrl || !shot2.dataUrl || !shot3.dataUrl) {
+          if (!imgData1 || !imgData2 || !imgData3) {
             throw new Error('Failed to render PDF page images');
           }
 
           const [img1, img2, img3] = await Promise.all([
-            loadImage(shot1.dataUrl, 'Page 1'),
-            loadImage(shot2.dataUrl, 'Page 2'),
-            loadImage(shot3.dataUrl, 'Page 3'),
+            loadImage(imgData1, 'Page 1'),
+            loadImage(imgData2, 'Page 2'),
+            loadImage(imgData3, 'Page 3'),
           ]);
 
           const { default: jsPDF } = await import('jspdf');
@@ -422,11 +389,7 @@ export const FamilyTreePdfDownloader = forwardRef<FamilyTreePdfDownloaderRef, Fa
           const pdfWidth = pdf.internal.pageSize.getWidth();
           const pdfHeight = pdf.internal.pageSize.getHeight();
 
-          const addFitPage = (
-            img: HTMLImageElement,
-            shot: { dataUrl: string; format: 'PNG' | 'JPEG' },
-            first = false
-          ) => {
+          const addFitPage = (img: HTMLImageElement, data: string, first = false) => {
             if (!first) pdf.addPage();
             const ratioHeight = (img.naturalHeight * pdfWidth) / img.naturalWidth;
             let drawWidth = pdfWidth;
@@ -442,12 +405,12 @@ export const FamilyTreePdfDownloader = forwardRef<FamilyTreePdfDownloaderRef, Fa
               offsetY = (pdfHeight - drawHeight) / 2;
             }
 
-            pdf.addImage(shot.dataUrl, shot.format, offsetX, offsetY, drawWidth, drawHeight, undefined, 'FAST');
+            pdf.addImage(data, 'JPEG', offsetX, offsetY, drawWidth, drawHeight);
           };
 
-          addFitPage(img1, shot1, true);
-          addFitPage(img2, shot2);
-          addFitPage(img3, shot3);
+          addFitPage(img1, imgData1, true);
+          addFitPage(img2, imgData2);
+          addFitPage(img3, imgData3);
 
           pdf.save('Family_Tree_Full_List.pdf');
           return true;
@@ -468,16 +431,14 @@ export const FamilyTreePdfDownloader = forwardRef<FamilyTreePdfDownloaderRef, Fa
     const hiddenUnmarriedCount = Math.max(0, unmarriedMembers.length - visibleUnmarried.length);
 
     const pdfBaseFont: React.CSSProperties = {
-      fontFamily: "'Hind Siliguri', sans-serif",
-      lineHeight: 1.5,
-      letterSpacing: '0',
+      fontFamily: "'Hind Siliguri', 'Noto Sans Bengali', sans-serif",
+      lineHeight: 1.45,
       WebkitFontSmoothing: 'antialiased',
     };
 
     const pdfSerifFont: React.CSSProperties = {
-      fontFamily: "'Noto Serif Bengali', 'Hind Siliguri', Georgia, serif",
-      lineHeight: 1.4,
-      letterSpacing: '0',
+      fontFamily: "'Noto Serif Bengali', 'Playfair Display', Georgia, serif",
+      lineHeight: 1.35,
     };
 
     return (
@@ -485,12 +446,12 @@ export const FamilyTreePdfDownloader = forwardRef<FamilyTreePdfDownloaderRef, Fa
         style={{
           position: 'fixed',
           top: 0,
-          left: '-12000px',
-          width: '1500px',
+          left: 0,
+          width: 0,
+          height: 0,
+          overflow: 'hidden',
           pointerEvents: 'none',
-          zIndex: -10,
-          opacity: 1,
-          visibility: 'visible',
+          zIndex: -1,
         }}
         aria-hidden="true"
       >
@@ -545,7 +506,7 @@ export const FamilyTreePdfDownloader = forwardRef<FamilyTreePdfDownloaderRef, Fa
               </div>
               <div className="flex items-center justify-center gap-8 text-center">
                 <div>
-                  <h3 style={pdfSerifFont} className="font-serif font-bold text-xl text-[#FCECC8]">
+                  <h3 className="font-serif font-bold text-xl text-[#FCECC8]">
                     {grandpas[0]?.name || 'মরহুম হাজী মোঃ সামছুজ্জোহা'}
                   </h3>
                   <p className="text-xs text-[#C7DCE3] font-medium mt-0.5">দাদা (পরিবারের প্রতিষ্ঠাতা)</p>
@@ -559,7 +520,7 @@ export const FamilyTreePdfDownloader = forwardRef<FamilyTreePdfDownloaderRef, Fa
                 <div className="text-2xl text-[#E8C99B] font-bold">✦</div>
 
                 <div>
-                  <h3 style={pdfSerifFont} className="font-serif font-bold text-xl text-[#FCECC8]">
+                  <h3 className="font-serif font-bold text-xl text-[#FCECC8]">
                     {grandmas[0]?.name || 'মরহুমা কুতুরের নেসা'}
                   </h3>
                   <p className="text-xs text-[#C7DCE3] font-medium mt-0.5">দাদি (পরিবারের রত্নগর্ভা)</p>
@@ -576,7 +537,7 @@ export const FamilyTreePdfDownloader = forwardRef<FamilyTreePdfDownloaderRef, Fa
           {/* 2. 4 Boxes for 4 Sons */}
           <div className="mb-4 flex-1">
             <div className="flex items-center justify-between mb-4 pb-2 border-b-2 border-[#C88A5B]/50">
-              <h2 style={pdfSerifFont} className="text-xl font-serif font-bold text-[#0F223A] flex items-center gap-2">
+              <h2 className="text-xl font-serif font-bold text-[#0F223A] flex items-center gap-2">
                 <span className="w-3 h-3 rounded-full bg-[#0E7C86] inline-block"></span>
                 <span>১ম সারি: ৪ জন ছেলে ও তাদের পরিবার</span>
               </h2>
@@ -692,7 +653,7 @@ export const FamilyTreePdfDownloader = forwardRef<FamilyTreePdfDownloaderRef, Fa
           {/* Page 1 Footer */}
           <div className="mt-4 pt-3 border-t border-[#D8CEBE] text-center text-xs text-slate-600 flex justify-between items-center">
             <span>পারিবারিক ওয়েবসাইট ও সংরক্ষণাগার (Family Room Archive)</span>
-            <span style={pdfSerifFont} className="font-serif text-[#0F223A] font-bold">ঐক্য, সম্প্রীতি ও চিরন্তন ভালোবাসা</span>
+            <span className="font-serif text-[#0F223A] font-bold">ঐক্য, সম্প্রীতি ও চিরন্তন ভালোবাসা</span>
             <span className="font-bold text-[#0F223A]">পৃষ্ঠা ১ এর ৩</span>
           </div>
         </div>
@@ -723,7 +684,7 @@ export const FamilyTreePdfDownloader = forwardRef<FamilyTreePdfDownloaderRef, Fa
               <Heart className="w-3.5 h-3.5 text-rose-300" />
               <span>ফুফুদের বংশ ও কন্যা সন্তানদের পরিবার</span>
             </div>
-            <h1 style={pdfSerifFont} className="text-3xl font-serif font-extrabold text-[#FFF7EA] tracking-wide mb-1">
+            <h1 className="text-3xl font-serif font-extrabold text-[#FFF7EA] tracking-wide mb-1">
               হাজী মোঃ সামছুজ্জোহা ও কুতুরের নেসা পরিবার
             </h1>
             <p className="text-sm text-[#F4D8DF] font-medium">
@@ -734,7 +695,7 @@ export const FamilyTreePdfDownloader = forwardRef<FamilyTreePdfDownloaderRef, Fa
           {/* 5 Boxes for 5 Daughters */}
           <div className="mb-4 flex-1">
             <div className="flex items-center justify-between mb-4 pb-2 border-b-2 border-rose-400/50">
-              <h2 style={pdfSerifFont} className="text-xl font-serif font-bold text-[#0F223A] flex items-center gap-2">
+              <h2 className="text-xl font-serif font-bold text-[#0F223A] flex items-center gap-2">
                 <span className="w-3 h-3 rounded-full bg-rose-600 inline-block"></span>
                 <span>২য় সারি: ৫ জন মেয়ে ও তাদের পরিবার</span>
               </h2>
@@ -854,7 +815,7 @@ export const FamilyTreePdfDownloader = forwardRef<FamilyTreePdfDownloaderRef, Fa
                 <Users className="w-5 h-5 text-[#E8C99B]" />
               </div>
               <div>
-                <div style={pdfSerifFont} className="text-sm font-serif font-bold text-[#FCECC8]">
+                <div className="text-sm font-serif font-bold text-[#FCECC8]">
                   পরবর্তী পৃষ্ঠায় (পৃষ্ঠা ৩) থাকছে সম্পূর্ণ সদস্য বিন্যাস
                 </div>
                 <div className="text-[11px] text-[#CBE7EA]">
@@ -875,7 +836,7 @@ export const FamilyTreePdfDownloader = forwardRef<FamilyTreePdfDownloaderRef, Fa
           {/* Page 2 Footer */}
           <div className="mt-4 pt-3 border-t border-[#D8CEBE] text-center text-xs text-slate-600 flex justify-between items-center">
             <span>পারিবারিক ওয়েবসাইট ও সংরক্ষণাগার (Family Room Archive)</span>
-            <span style={pdfSerifFont} className="font-serif text-[#0F223A] font-bold">ঐক্য, সম্প্রীতি ও চিরন্তন ভালোবাসা</span>
+            <span className="font-serif text-[#0F223A] font-bold">ঐক্য, সম্প্রীতি ও চিরন্তন ভালোবাসা</span>
             <span className="font-bold text-[#0F223A]">পৃষ্ঠা ২ এর ৩</span>
           </div>
         </div>
@@ -907,7 +868,7 @@ export const FamilyTreePdfDownloader = forwardRef<FamilyTreePdfDownloaderRef, Fa
                 <Sparkles className="w-3.5 h-3.5 text-[#E8C99B]" />
                 <span>সম্পূর্ণ সদস্য বিন্যাস ও পারিবারিক পরিসংখ্যান (ALL 17 CATEGORIES)</span>
               </div>
-              <h1 style={pdfSerifFont} className="text-2xl font-serif font-extrabold text-white tracking-wide">
+              <h1 className="text-2xl font-serif font-extrabold text-white tracking-wide">
                 হাজী মোঃ সামছুজ্জোহা ও কুতুরের নেসা পরিবার — সদস্য বিন্যাস রিপোর্ট
               </h1>
               <p className="text-xs text-[#CBE7EA] mt-0.5">
@@ -933,7 +894,7 @@ export const FamilyTreePdfDownloader = forwardRef<FamilyTreePdfDownloaderRef, Fa
           {/* All 17 Categories Grid */}
           <div className="mb-5">
             <div className="flex items-center justify-between mb-3 pb-1.5 border-b-2 border-[#0E7C86]/30">
-              <h2 style={pdfSerifFont} className="text-base font-serif font-bold text-[#0F223A] flex items-center gap-2">
+              <h2 className="text-base font-serif font-bold text-[#0F223A] flex items-center gap-2">
                 <UserCheck className="w-4 h-4 text-[#0E7C86]" />
                 <span>সদস্য বিন্যাসের সকল ১৭টি বিভাগ</span>
               </h2>
@@ -996,7 +957,7 @@ export const FamilyTreePdfDownloader = forwardRef<FamilyTreePdfDownloaderRef, Fa
               >
                 <div className="flex items-center gap-2">
                   <Crown className="w-4 h-4 text-[#E8C99B]" />
-                  <span style={pdfSerifFont} className="font-serif font-bold text-sm text-[#FFF7EA]">
+                  <span className="font-serif font-bold text-sm text-[#FFF7EA]">
                     অবিবাহিত সংঘ — পদ অনুযায়ী তালিকা
                   </span>
                 </div>
@@ -1068,7 +1029,7 @@ export const FamilyTreePdfDownloader = forwardRef<FamilyTreePdfDownloaderRef, Fa
               {/* Lineage Comparison Card */}
               <div className="bg-white rounded-2xl border-2 border-[#D4C3A3] p-3.5">
                 <div className="flex items-center justify-between mb-2">
-                  <div style={pdfSerifFont} className="flex items-center gap-1.5 text-xs font-serif font-bold text-[#0F223A]">
+                  <div className="flex items-center gap-1.5 text-xs font-serif font-bold text-[#0F223A]">
                     <Shield className="w-4 h-4 text-[#C88A5B]" />
                     <span>বংশগত তুলনা (আমাদের বংশ বনাম ফুফুদের বংশ)</span>
                   </div>
@@ -1111,7 +1072,7 @@ export const FamilyTreePdfDownloader = forwardRef<FamilyTreePdfDownloaderRef, Fa
                 >
                   <div className="flex items-center gap-2">
                     <Globe className="w-4 h-4 text-emerald-200" />
-                    <span style={pdfSerifFont} className="font-serif font-bold text-xs">প্রবাসী সদস্যদের দেশভিত্তিক সংক্ষেপণ</span>
+                    <span className="font-serif font-bold text-xs">প্রবাসী সদস্যদের দেশভিত্তিক সংক্ষেপণ</span>
                   </div>
                   <span className="text-[10px] font-bold bg-white/15 px-2 py-0.5 rounded-full">
                     {probashiMembers.length} জন
@@ -1156,7 +1117,7 @@ export const FamilyTreePdfDownloader = forwardRef<FamilyTreePdfDownloaderRef, Fa
           {/* Page 3 Footer */}
           <div className="mt-4 pt-3 border-t border-[#D8CEBE] text-center text-xs text-slate-600 flex justify-between items-center">
             <span>পারিবারিক ওয়েবসাইট ও সংরক্ষণাগার • ডাউনলোড তারিখ: {downloadDateText}</span>
-            <span style={pdfSerifFont} className="font-serif text-[#0F223A] font-bold">সকল ১৭টি সদস্য বিন্যাস বিভাগ অন্তর্ভুক্ত</span>
+            <span className="font-serif text-[#0F223A] font-bold">সকল ১৭টি সদস্য বিন্যাস বিভাগ অন্তর্ভুক্ত</span>
             <span className="font-bold text-[#0F223A]">পৃষ্ঠা ৩ এর ৩</span>
           </div>
         </div>
