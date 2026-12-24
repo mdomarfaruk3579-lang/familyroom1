@@ -18,8 +18,30 @@ import { ramadanDuas, ramadanSurahs, ramadanHadiths } from '../data/islamic/rama
 import { janazaSteps, childJanazaDuas, JanazaStep } from '../data/islamic/janazaGuideData';
 import { burialSteps, graveHadiths } from '../data/islamic/burialGuideData';
 import { allIslamicNames, generateBabyNamesFromParents, IslamicNameItem, GeneratedNameResult } from '../data/islamic/islamicNamesData';
+import {
+  TasbihModule,
+  AsmaUlHusnaModule,
+  PillarsKalimaModule,
+  NamazWuduModule,
+  ZakatCalculatorModule,
+  SunnahSeerahModule,
+} from '../components/islamic/IslamicExtras';
 
-type IslamicModuleId = 'hub' | 'cemetery' | 'duas' | 'hadith' | 'ramadan' | 'janaza' | 'burial' | 'names';
+type IslamicModuleId =
+  | 'hub'
+  | 'cemetery'
+  | 'duas'
+  | 'hadith'
+  | 'ramadan'
+  | 'janaza'
+  | 'burial'
+  | 'names'
+  | 'tasbih'
+  | 'asma'
+  | 'pillars'
+  | 'namaz'
+  | 'zakat'
+  | 'sunnah';
 
 interface ModuleCardInfo {
   id: IslamicModuleId;
@@ -86,6 +108,54 @@ const MODULE_CARDS: ModuleCardInfo[] = [
     icon: '✨',
     badge: '১০০০+ নাম ও জেনারেটর',
     gradient: 'from-teal-900 via-emerald-950 to-amber-950'
+  },
+  {
+    id: 'tasbih',
+    title: '৮. ডিজিটাল তাসবিহ ও যিকির',
+    subtitle: 'ট্যাপ কাউন্টার, লক্ষ্য নির্ধারণ, দৈনিক হিসাব ও ১০টি ফযীলতপূর্ণ যিকির',
+    icon: '📿',
+    badge: 'তাসবিহ কাউন্টার',
+    gradient: 'from-emerald-950 via-amber-950 to-teal-950'
+  },
+  {
+    id: 'asma',
+    title: '৯. আল্লাহর ৯৯টি নাম',
+    subtitle: 'আসমাউল হুসনা: আরবি, বাংলা উচ্চারণ, অর্থ ও আধ্যাত্মিক উপকারিতা',
+    icon: '🌟',
+    badge: 'আসমাউল হুসনা',
+    gradient: 'from-amber-950 via-teal-950 to-emerald-950'
+  },
+  {
+    id: 'pillars',
+    title: '১০. ৫ স্তম্ভ, ৬ কালিমা ও ঈমান',
+    subtitle: 'কালিমা তাইয়্যিবাহ থেকে ঈমানে মুফাসসাল ও ইসলামের মৌলিক স্তম্ভসমূহ',
+    icon: '🕋',
+    badge: 'কালিমা ও ঈমান',
+    gradient: 'from-stone-900 via-emerald-950 to-amber-950'
+  },
+  {
+    id: 'namaz',
+    title: '১১. নামাজ, ওজু ও ছোট সূরা',
+    subtitle: '৫ ওয়াক্তের রাকাত চার্ট, ওজু-তায়াম্মুম গাইড ও আয়াতুল কুরসীসহ সূরা',
+    icon: '🧎',
+    badge: 'নামাজ ও সূরা',
+    gradient: 'from-teal-950 via-stone-900 to-emerald-950'
+  },
+  {
+    id: 'zakat',
+    title: '১২. যাকাত ও সদকা ক্যালকুলেটর',
+    subtitle: 'সোনা-রুপার নিসাব অনুযায়ী ২.৫% যাকাত হিসাব ও কুরআনের ৮টি খাত',
+    icon: '⚖️',
+    badge: 'যাকাত হিসাব',
+    gradient: 'from-emerald-900 via-amber-950 to-stone-900'
+  },
+  {
+    id: 'sunnah',
+    title: '১৩. সুন্নাহ, সীরাহ ও ২৫ নবী',
+    subtitle: 'দৈনিক পারিবারিক সুন্নাহ চেকলিস্ট, সীরাহ টাইমলাইন ও নবীগণের তালিকা',
+    icon: '🌿',
+    badge: 'সুন্নাহ ও সীরাহ',
+    gradient: 'from-teal-900 via-emerald-950 to-stone-900'
   }
 ];
 
@@ -93,6 +163,26 @@ export default function IslamicHub() {
   const [searchParams, setSearchParams] = useSearchParams();
   const navigate = useNavigate();
   const { isAdmin } = useAuth();
+
+  // Custom zikr sent from 99 Names of Allah to Tasbih Counter
+  const [tasbihCustomZikr, setTasbihCustomZikr] = useState<{
+    arabic: string;
+    title: string;
+    pronunciation: string;
+    meaning: string;
+  } | null>(null);
+  const [hubSearch, setHubSearch] = useState('');
+
+  const filteredModules = useMemo(() => {
+    const q = hubSearch.trim().toLowerCase();
+    if (!q) return MODULE_CARDS;
+    return MODULE_CARDS.filter(
+      (m) =>
+        m.title.toLowerCase().includes(q) ||
+        m.subtitle.toLowerCase().includes(q) ||
+        m.badge.toLowerCase().includes(q)
+    );
+  }, [hubSearch]);
 
   // Active module view
   const currentTab = (searchParams.get('tab') as IslamicModuleId) || 'hub';
@@ -366,10 +456,10 @@ export default function IslamicHub() {
             animate={{ opacity: 1, scale: 1 }}
             className="mb-2"
           >
-            <p className="font-serif text-lg sm:text-2xl text-amber-200/90 tracking-widest drop-shadow-md select-none font-medium">
+            <p className="font-arabic text-2xl sm:text-3xl text-amber-200/95 tracking-wide drop-shadow-md select-none font-normal">
               بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ
             </p>
-            <p className="text-[11px] sm:text-xs text-amber-300/70 italic mt-0.5">
+            <p className="font-tiro text-xs sm:text-sm text-amber-300/80 italic mt-0.5">
               পরম করুণাময় ও অসীম দয়ালু আল্লাহর নামে
             </p>
           </motion.div>
@@ -378,7 +468,7 @@ export default function IslamicHub() {
           <motion.h1 
             initial={{ opacity: 0, y: -10 }}
             animate={{ opacity: 1, y: 0 }}
-            className="text-3xl sm:text-5xl font-serif font-bold text-transparent bg-clip-text bg-gradient-to-r from-amber-200 via-amber-100 to-amber-300 drop-shadow-md mt-1 mb-2"
+            className="text-3xl sm:text-5xl font-bn-display font-bold text-transparent bg-clip-text bg-gradient-to-r from-amber-200 via-amber-100 to-amber-300 drop-shadow-md mt-1 mb-2"
           >
             ফ্যামিলি ইসলামিক
           </motion.h1>
@@ -418,9 +508,36 @@ export default function IslamicHub() {
             transition={{ duration: 0.3 }}
             className="w-full"
           >
+            {/* Hub Search Bar */}
+            <div className="max-w-xl mx-auto mb-6">
+              <div className="relative">
+                <Search className="w-4 h-4 text-amber-300 absolute left-3.5 top-3.5 pointer-events-none" />
+                <input
+                  type="text"
+                  value={hubSearch}
+                  onChange={(e) => setHubSearch(e.target.value)}
+                  placeholder="যেকোনো বিভাগ খুঁজুন (যেমন: তাসবিহ, ৯৯ নাম, নামাজ, যাকাত, দোয়া, রমজান)..."
+                  className="w-full pl-10 pr-10 py-2.5 text-xs sm:text-sm bg-emerald-950/75 border border-amber-400/35 rounded-xl text-amber-50 placeholder:text-stone-400 focus:outline-none focus:border-amber-300"
+                />
+                {hubSearch && (
+                  <button
+                    type="button"
+                    onClick={() => setHubSearch('')}
+                    className="absolute right-3.5 top-3 text-stone-400 hover:text-white cursor-pointer"
+                    aria-label="অনুসন্ধান মুছুন"
+                  >
+                    <X className="w-4 h-4" />
+                  </button>
+                )}
+              </div>
+              <p className="text-center text-[11px] text-amber-200/75 mt-2">
+                মোট <strong>{MODULE_CARDS.length}</strong> টি ইসলামিক বিভাগ · ২০০+ দোয়া · ১০০+ হাদিস · ৯৯টি নাম · ১০০০+ ইসলামিক নাম
+              </p>
+            </div>
+
             {/* 3 cards per row responsive grid */}
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5 sm:gap-6">
-              {MODULE_CARDS.map((item, idx) => (
+              {filteredModules.map((item) => (
                 <motion.div
                   key={item.id}
                   whileHover={{ scale: 1.025, y: -4 }}
@@ -1654,6 +1771,31 @@ export default function IslamicHub() {
             </div>
           </motion.div>
         )}
+
+        {/* MODULE 8: ডিজিটাল তাসবিহ ও যিকির কাউন্টার */}
+        {currentTab === 'tasbih' && <TasbihModule initialZikr={tasbihCustomZikr} />}
+
+        {/* MODULE 9: আল্লাহর ৯৯টি নাম (আসমাউল হুসনা) */}
+        {currentTab === 'asma' && (
+          <AsmaUlHusnaModule
+            onSendToTasbih={(item) => {
+              setTasbihCustomZikr(item);
+              setActiveTab('tasbih');
+            }}
+          />
+        )}
+
+        {/* MODULE 10: ইসলামের ৫ স্তম্ভ, ৬ কালিমা ও ঈমান */}
+        {currentTab === 'pillars' && <PillarsKalimaModule />}
+
+        {/* MODULE 11: নামাজ, ওজু, তায়াম্মুম ও ছোট সূরা */}
+        {currentTab === 'namaz' && <NamazWuduModule />}
+
+        {/* MODULE 12: যাকাত ও সদকা ক্যালকুলেটর (BDT) */}
+        {currentTab === 'zakat' && <ZakatCalculatorModule />}
+
+        {/* MODULE 13: পারিবারিক সুন্নাহ, সীরাহ ও ২৫ নবী */}
+        {currentTab === 'sunnah' && <SunnahSeerahModule />}
 
       </div>
     </div>
