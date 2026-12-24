@@ -225,12 +225,7 @@ export default function Statistics() {
           <h2 className="text-3xl font-serif font-bold text-[#1A3636] mb-3">পরিবার ভিত্তিক পরিসংখ্যান</h2>
           <div className="w-16 h-1 bg-[#C19A6B] mx-auto rounded-full mb-8"></div>
           
-          <Link 
-            to="/calculator"
-            className="inline-flex items-center gap-2 bg-[#1A3636] hover:bg-[#2E7D61] text-white px-6 py-3 rounded-xl font-bold transition-all shadow-md hover:shadow-lg hover:-translate-y-1"
-          >
-            <Calculator className="w-5 h-5" /> ফ্যামিলি ক্যালকুলেটর (সম্পত্তি বণ্টন)
-          </Link>
+      
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
