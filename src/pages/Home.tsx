@@ -375,7 +375,7 @@ export default function Home() {
               ফ্যামিলি গেম
             </span>
             <span className="bg-amber-300/95 text-[#122626] text-[9px] sm:text-[10px] font-bold px-1.5 py-0.2 rounded-full font-mono shrink-0">
-              ৫টি গেম
+              ১০টি গেম
             </span>
           </motion.button>
         </motion.div>
@@ -389,7 +389,7 @@ export default function Home() {
             transition={{ duration: 0.28, ease: [0.22, 1, 0.36, 1] }}
             className="text-4xl sm:text-6xl font-serif font-extrabold mb-1.5 tracking-tight cursor-pointer select-none"
           >
-            <span className="text-transparent bg-clip-text bg-gradient-to-br from-[#0F223A] via-[#0E6E78] to-[#B56E4B]">
+            <span className="title-glass-shimmer" data-text={t('familyChart')}>
               {t('familyChart')}
             </span>
           </motion.h1>
