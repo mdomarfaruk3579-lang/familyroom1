@@ -1,14 +1,81 @@
 import { useEffect, useState } from 'react';
 import { useParams, Link } from 'react-router-dom';
-import { doc, onSnapshot, collection, query, where, updateDoc } from 'firebase/firestore';
+import { doc, updateDoc } from 'firebase/firestore';
 import { db } from '../firebase';
 import { Member } from '../types';
+import { fetchMembersOnce, isQuotaError, notifyQuotaExceeded, readMembersCache, writeMembersCache } from '../utils/membersCache';
 import { Calendar, Info, Image as ImageIcon, Edit, ArrowLeft, Heart, Plus, Cake, Phone, Mail, Globe, ChevronDown, ChevronUp, Clock, CheckCircle2, Crown, Award } from 'lucide-react';
 import { useAuth } from '../AuthContext';
 import { useLanguage } from '../LanguageContext';
 import MemberCard from '../components/MemberCard';
 import { motion } from 'framer-motion';
 import { getCountryDisplay } from '../data/countries';
+
+const isOmarFaruk = (m: Member): boolean => {
+  const name = (m.name || '').toLowerCase();
+  const nameEn = (m.nameEn || '').toLowerCase();
+  const email = (m.email || '').toLowerCase();
+  return (
+    email === 'mdomarfaruk3579@gmail.com' ||
+    nameEn.includes('omar faruk') ||
+    nameEn.includes('md omar') ||
+    name.includes('ওমর ফারুক')
+  );
+};
+
+const getUnmarriedRank = (role: string): number => {
+  const r = role.trim().toLowerCase();
+  if (!r || r === 'সদস্য' || r === 'member') return 99;
+  if (r.includes('সভাপতি') && !r.includes('সহ') && !r.includes('উপ')) return 1;
+  if (r.includes('সহ-সভাপতি') || r.includes('সহ সভাপতি') || r.includes('উপ-সভাপতি') || r.includes('vice')) return 2;
+  if (r.includes('সাধারণ সম্পাদক') && !r.includes('যুগ্ম') && !r.includes('সহ')) return 3;
+  if (r.includes('যুগ্ম') || r.includes('সহ-সম্পাদক') || r.includes('সহ সম্পাদক')) return 4;
+  if (r.includes('সাংগঠনিক সম্পাদক')) return 5;
+  if (r.includes('কোষাধ্যক্ষ')) return 6;
+  if (r.includes('প্রচার সম্পাদক') || r.includes('দপ্তর সম্পাদক')) return 7;
+  return 8;
+};
+
+const getMemberUnmarriedClubRole = (
+  member: Member,
+  allMembers: Member[]
+): { effectiveRole: string; displayLabel: string; rank: number } | null => {
+  const list = allMembers.length > 0 ? allMembers : [member];
+  const rawList = list.filter((m) => {
+    const status = (m.maritalStatus || '').trim().toLowerCase();
+    if (status) {
+      return status.includes('অবিবাহিত') || status.includes('unmarried') || status.includes('single');
+    }
+    if (m.unmarriedRole && m.unmarriedRole.trim()) return true;
+    if (isOmarFaruk(m)) return true;
+    const hasSpouse = Boolean(m.spouseId) || list.some((o) => o.spouseId === m.id);
+    if (hasSpouse || m.marriageDate) return false;
+    return m.type !== 'spouse' && m.type !== 'grandpa' && m.type !== 'grandma' && m.type !== 'head';
+  });
+
+  if (!rawList.some((m) => m.id === member.id)) return null;
+
+  const hasExplicitPresident = rawList.some((m) => {
+    const r = (m.unmarriedRole || '').trim();
+    return r.includes('সভাপতি') && !r.includes('সহ') && !r.includes('উপ');
+  });
+
+  let effectiveRole = (member.unmarriedRole || '').trim();
+  if (!effectiveRole) {
+    effectiveRole =
+      !hasExplicitPresident && isOmarFaruk(member) ? 'সভাপতি, অবিবাহিত সংঘ' : 'সদস্য';
+  }
+
+  const displayLabel = effectiveRole.includes('অবিবাহিত সংঘ')
+    ? effectiveRole
+    : `${effectiveRole}, অবিবাহিত সংঘ`;
+
+  return {
+    effectiveRole,
+    displayLabel,
+    rank: getUnmarriedRank(effectiveRole),
+  };
+};
 
 export default function Profile() {
   const { id } = useParams<{ id: string }>();
@@ -17,17 +84,26 @@ export default function Profile() {
   const [father, setFather] = useState<Member | null>(null);
   const [mother, setMother] = useState<Member | null>(null);
   const [children, setChildren] = useState<Member[]>([]);
+  const [allMembers, setAllMembers] = useState<Member[]>(() => readMembersCache() || []);
   const { isAdmin } = useAuth();
   const { t, lang, translateRole } = useLanguage();
   const [isBioExpanded, setIsBioExpanded] = useState(false);
 
   const toggleTimelineEnd = async () => {
     if (!isAdmin || !member) return;
+    const nextValue = !member.timelineEnded;
     try {
       await updateDoc(doc(db, 'members', member.id), {
-        timelineEnded: !member.timelineEnded
+        timelineEnded: nextValue
       });
+      const updatedMember = { ...member, timelineEnded: nextValue };
+      setMember(updatedMember);
+      const cached = readMembersCache();
+      if (cached) {
+        writeMembersCache(cached.map((m) => (m.id === member.id ? updatedMember : m)));
+      }
     } catch (err) {
+      if (isQuotaError(err)) notifyQuotaExceeded();
       console.error('Error toggling timeline end:', err);
     }
   };
@@ -62,75 +138,32 @@ export default function Profile() {
       setMother(motherFound || null);
     };
 
-    // Initial cache fallback
-    try {
-      const cached = localStorage.getItem('family_members_cache');
-      if (cached) {
-        const parsed = JSON.parse(cached) as Member[];
-        const found = parsed.find(m => m.id === id);
-        if (found) {
-          setMember(found);
-          resolveRelatives(found, parsed);
-        }
+    // Initial cache load for instant render
+    const cached = readMembersCache();
+    if (cached) {
+      setAllMembers(cached);
+      const found = cached.find(m => m.id === id);
+      if (found) {
+        setMember(found);
+        resolveRelatives(found, cached);
       }
-    } catch {}
+    }
 
-    // Listen to main member
-    const unsubMember = onSnapshot(
-      doc(db, 'members', id), 
-      (docSnap) => {
-        if (docSnap.exists()) {
-          const data = { id: docSnap.id, ...docSnap.data() } as Member;
-          setMember(data);
-          
-          // Listen to spouse
-          const qSpouse = query(collection(db, 'members'), where('spouseId', '==', id));
-          const unsubSpouse1 = onSnapshot(
-            qSpouse, 
-            (snap) => {
-              if (!snap.empty) {
-                setSpouse({ id: snap.docs[0].id, ...snap.docs[0].data() } as Member);
-              } else if (data.spouseId) {
-                const unsubSpouse2 = onSnapshot(
-                  doc(db, 'members', data.spouseId), 
-                  (spouseDoc) => {
-                    if (spouseDoc.exists()) {
-                      setSpouse({ id: spouseDoc.id, ...spouseDoc.data() } as Member);
-                    }
-                  },
-                  () => {}
-                );
-                return () => unsubSpouse2();
-              } else {
-                setSpouse(null);
-              }
-            },
-            () => {}
-          );
-
-          // Listen to children
-          const qChildren = query(collection(db, 'members'), where('parentId', '==', id));
-          const unsubChildren1 = onSnapshot(
-            qChildren, 
-            (snap) => {
-              let kids = snap.docs.map(d => ({ id: d.id, ...d.data() } as Member));
-              setChildren(kids.sort((a, b) => a.order - b.order));
-            },
-            () => {}
-          );
-
-          return () => {
-            unsubSpouse1();
-            unsubChildren1();
-          };
-        }
-      },
-      () => {
-        // Quota or offline fallback: already populated from cache
+    // Fetch once via shared TTL cache (avoids 4 nested real-time listeners leaking reads)
+    let active = true;
+    fetchMembersOnce({ maxDocs: 250 }).then((list) => {
+      if (!active || list.length === 0) return;
+      setAllMembers(list);
+      const found = list.find(m => m.id === id);
+      if (found) {
+        setMember(found);
+        resolveRelatives(found, list);
       }
-    );
+    });
 
-    return () => unsubMember();
+    return () => {
+      active = false;
+    };
   }, [id]);
 
   if (!member) {
@@ -239,16 +272,27 @@ export default function Profile() {
                 </div>
               )}
 
-              {member.unmarriedRole && member.unmarriedRole.trim() && (
-                <div className="inline-flex items-center gap-1.5 font-bold text-[#0B5A62] bg-gradient-to-r from-[#0E7C86]/12 to-[#E8C99B]/28 border border-[#0E7C86]/30 px-3 py-1 rounded-full text-xs w-fit">
-                  {member.unmarriedRole.includes('সভাপতি') && !member.unmarriedRole.includes('সহ') ? (
-                    <Crown className="w-3.5 h-3.5 text-[#B57642]" />
-                  ) : (
-                    <Award className="w-3.5 h-3.5 text-[#0E7C86]" />
-                  )}
-                  <span>{member.unmarriedRole}</span>
-                </div>
-              )}
+              {(() => {
+                const unmarriedClubInfo = getMemberUnmarriedClubRole(member, allMembers);
+                if (!unmarriedClubInfo) return null;
+                const isPresident = unmarriedClubInfo.rank === 1;
+                return (
+                  <div
+                    className={`inline-flex items-center gap-1.5 font-bold px-3.5 py-1 rounded-full text-xs w-fit border shadow-2xs ${
+                      isPresident
+                        ? 'bg-gradient-to-r from-[#0F2442] via-[#153B54] to-[#0E5D68] text-[#F5E0BE] border-[#E8C99B]/60'
+                        : 'text-[#0B5A62] bg-gradient-to-r from-[#0E7C86]/14 to-[#E8C99B]/30 border-[#0E7C86]/35'
+                    }`}
+                  >
+                    {isPresident ? (
+                      <Crown className="w-3.5 h-3.5 text-[#F5E0BE] shrink-0" />
+                    ) : (
+                      <Award className="w-3.5 h-3.5 text-[#0E7C86] shrink-0" />
+                    )}
+                    <span>{unmarriedClubInfo.displayLabel}</span>
+                  </div>
+                );
+              })()}
 
               {member.marriageDate && (
                 <div className="flex items-center gap-1.5 font-medium text-rose-900 bg-rose-50/80 border border-rose-200/80 px-3 py-1 rounded-full text-xs w-fit">
