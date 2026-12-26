@@ -412,30 +412,54 @@ export const CardDesignerView: React.FC<CardDesignerViewProps> = ({
     try {
       if (typeof document !== 'undefined' && document.fonts?.ready) {
         try {
-          await document.fonts.ready;
+          await Promise.race([
+            document.fonts.ready,
+            new Promise((resolve) => setTimeout(resolve, 1500)),
+          ]);
         } catch {}
       }
-      const safeName = (title || 'family-room-card').replace(/[^\w\u0980-\u09FF-]+/g, '_');
+      const node = canvasRef.current;
+      if (!node) return;
+
+      const { toPng, toJpeg } = await import('html-to-image');
+      const renderImage = async (kind: 'png' | 'jpeg') => {
+        const bgFallback = cardData.backgroundColor || '#FFFFFF';
+        const baseOpts = {
+          pixelRatio: defaultExportScale,
+          cacheBust: true,
+          ...(kind === 'jpeg' ? { quality: 0.95, backgroundColor: bgFallback } : {}),
+        };
+        try {
+          return kind === 'jpeg' ? await toJpeg(node, baseOpts) : await toPng(node, baseOpts);
+        } catch {
+          // Retry with skipFonts for production/Vercel when cross-origin font stylesheets block CSS rule reading
+          const safeOpts = {
+            pixelRatio: Math.min(defaultExportScale, 2),
+            skipFonts: true,
+            ...(kind === 'jpeg' ? { quality: 0.95, backgroundColor: bgFallback } : {}),
+          };
+          return kind === 'jpeg' ? await toJpeg(node, safeOpts) : await toPng(node, safeOpts);
+        }
+      };
+
+      const safeName = (title.trim() || 'family-room-card').replace(/[^\w\u0980-\u09FF-]+/g, '_');
       if (format === 'png') {
-        const { toPng } = await import('html-to-image');
-        const dataUrl = await toPng(canvasRef.current, { pixelRatio: defaultExportScale, cacheBust: true });
+        const dataUrl = await renderImage('png');
         const link = document.createElement('a');
         link.download = `${safeName}.png`;
         link.href = dataUrl;
         link.click();
       } else if (format === 'jpg') {
-        const { toJpeg } = await import('html-to-image');
-        const dataUrl = await toJpeg(canvasRef.current, { pixelRatio: defaultExportScale, quality: 0.95, cacheBust: true });
+        const dataUrl = await renderImage('jpeg');
         const link = document.createElement('a');
         link.download = `${safeName}.jpg`;
         link.href = dataUrl;
         link.click();
       } else {
-        const [{ toPng }, { jsPDF }] = await Promise.all([
-          import('html-to-image'),
+        const [{ jsPDF }, dataUrl] = await Promise.all([
           import('jspdf'),
+          renderImage('png'),
         ]);
-        const dataUrl = await toPng(canvasRef.current, { pixelRatio: defaultExportScale, cacheBust: true });
         const pdf = new jsPDF({
           orientation: preset.widthIn > preset.heightIn ? 'landscape' : 'portrait',
           unit: 'in',

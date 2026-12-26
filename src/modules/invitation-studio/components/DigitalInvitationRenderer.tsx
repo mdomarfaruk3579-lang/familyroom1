@@ -11,6 +11,10 @@ import {
   Copy,
   MailOpen,
   RotateCcw,
+  CalendarPlus,
+  Shirt,
+  HeartHandshake,
+  MessageCircle,
 } from 'lucide-react';
 import { QRCodeSVG } from 'qrcode.react';
 import { PREMIUM_FONT_PAIRINGS } from '../constants/categories';
@@ -164,6 +168,53 @@ export const DigitalInvitationRenderer: React.FC<DigitalInvitationRendererProps>
       setCopied(true);
       setTimeout(() => setCopied(false), 1800);
     } catch {}
+  };
+
+  const handleDownloadIcs = () => {
+    try {
+      const start = data.eventDateIso ? new Date(data.eventDateIso) : new Date(Date.now() + 7 * 86400000);
+      const validStart = Number.isNaN(start.getTime()) ? new Date(Date.now() + 7 * 86400000) : start;
+      const end = new Date(validStart.getTime() + 3 * 60 * 60 * 1000);
+      const fmt = (d: Date) => d.toISOString().replace(/[-:]/g, '').split('.')[0] + 'Z';
+      const esc = (s: string) => s.replace(/[,;\\]/g, '\\$&').replace(/\r?\n/g, '\\n');
+      const lines = [
+        'BEGIN:VCALENDAR',
+        'VERSION:2.0',
+        'PRODID:-//Family Room//Invitation Studio//EN',
+        'BEGIN:VEVENT',
+        `UID:${invitationId || Date.now()}@familyroom`,
+        `DTSTAMP:${fmt(new Date())}`,
+        `DTSTART:${fmt(validStart)}`,
+        `DTEND:${fmt(end)}`,
+        `SUMMARY:${esc(data.title || 'Family Event')}`,
+        `LOCATION:${esc([data.venueName, data.venueAddress].filter(Boolean).join(', '))}`,
+        `DESCRIPTION:${esc(data.subtitle || data.story || '')}`,
+        'END:VEVENT',
+        'END:VCALENDAR',
+      ];
+      const blob = new Blob([lines.join('\r\n')], { type: 'text/calendar;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `${shareSlug || 'invitation-event'}.ics`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+    } catch {
+      // Ignore unsupported download environments safely
+    }
+  };
+
+  const handleWhatsAppShare = () => {
+    if (!shareUrl) return;
+    const text = `${data.title}\n${data.eventDateLabel ? `📅 ${data.eventDateLabel}\n` : ''}${data.venueName ? `📍 ${data.venueName}\n` : ''}\n${shareUrl}`;
+    const targetUrl = `https://wa.me/?text=${encodeURIComponent(text)}`;
+    const a = document.createElement('a');
+    a.href = targetUrl;
+    a.target = '_blank';
+    a.rel = 'noopener noreferrer';
+    a.click();
   };
 
   const envBg = data.envelopeColor || '#E8DCC8';
@@ -423,6 +474,18 @@ export const DigitalInvitationRenderer: React.FC<DigitalInvitationRendererProps>
                 </svg>
               )}
 
+              {data.openingGreeting && (
+                <motion.p
+                  initial={{ opacity: 0, y: 8 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={{ delay: 0.05 }}
+                  className="text-sm sm:text-base font-medium mb-3 opacity-85"
+                  style={{ color: data.accentColor, fontFamily: "'Amiri', 'Noto Serif Bengali', serif" }}
+                >
+                  {data.openingGreeting}
+                </motion.p>
+              )}
+
               <motion.p
                 initial={{ opacity: 0, y: 10 }}
                 animate={{ opacity: 1, y: 0 }}
@@ -461,34 +524,36 @@ export const DigitalInvitationRenderer: React.FC<DigitalInvitationRendererProps>
           </section>
 
           {/* Countdown */}
-          <section className="px-6 pb-12">
-            <motion.div
-              initial={{ opacity: 0, y: 16 }}
-              whileInView={{ opacity: 1, y: 0 }}
-              viewport={{ once: true, amount: 0.2 }}
-              className="max-w-lg mx-auto grid grid-cols-4 gap-3 rounded-2xl p-4 sm:p-6 text-center border"
-              style={{
-                backgroundColor: data.themeSurface,
-                borderColor: `${data.accentColor}38`,
-              }}
-            >
-              {[
-                { val: countdown.days, label: isBn ? 'দিন' : 'Days' },
-                { val: countdown.hours, label: isBn ? 'ঘণ্টা' : 'Hours' },
-                { val: countdown.mins, label: isBn ? 'মিনিট' : 'Mins' },
-                { val: countdown.secs, label: isBn ? 'সেকেন্ড' : 'Secs' },
-              ].map((item) => (
-                <div key={item.label}>
-                  <div className="text-2xl sm:text-4xl font-bold font-mono tabular-nums" style={{ color: data.accentColor }}>
-                    {String(item.val).padStart(2, '0')}
+          {data.showCountdown !== false && (
+            <section className="px-6 pb-12">
+              <motion.div
+                initial={{ opacity: 0, y: 16 }}
+                whileInView={{ opacity: 1, y: 0 }}
+                viewport={{ once: true, amount: 0.2 }}
+                className="max-w-lg mx-auto grid grid-cols-4 gap-3 rounded-2xl p-4 sm:p-6 text-center border"
+                style={{
+                  backgroundColor: data.themeSurface,
+                  borderColor: `${data.accentColor}38`,
+                }}
+              >
+                {[
+                  { val: countdown.days, label: isBn ? 'দিন' : 'Days' },
+                  { val: countdown.hours, label: isBn ? 'ঘণ্টা' : 'Hours' },
+                  { val: countdown.mins, label: isBn ? 'মিনিট' : 'Mins' },
+                  { val: countdown.secs, label: isBn ? 'সেকেন্ড' : 'Secs' },
+                ].map((item) => (
+                  <div key={item.label}>
+                    <div className="text-2xl sm:text-4xl font-bold font-mono tabular-nums" style={{ color: data.accentColor }}>
+                      {String(item.val).padStart(2, '0')}
+                    </div>
+                    <div className="text-[11px] mt-1" style={{ color: data.mutedColor }}>
+                      {item.label}
+                    </div>
                   </div>
-                  <div className="text-[11px] mt-1" style={{ color: data.mutedColor }}>
-                    {item.label}
-                  </div>
-                </div>
-              ))}
-            </motion.div>
-          </section>
+                ))}
+              </motion.div>
+            </section>
+          )}
 
           {/* Story / Message */}
           {data.story && (
@@ -575,6 +640,15 @@ export const DigitalInvitationRenderer: React.FC<DigitalInvitationRendererProps>
                     <span>{isBn ? 'গুগল ম্যাপে দেখুন' : 'Open Map'}</span>
                   </a>
                 )}
+                <button
+                  type="button"
+                  onClick={handleDownloadIcs}
+                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg text-xs font-semibold border transition-opacity hover:opacity-85 cursor-pointer"
+                  style={{ borderColor: `${data.accentColor}55`, color: data.textColor }}
+                >
+                  <CalendarPlus className="w-3.5 h-3.5" style={{ color: data.accentColor }} />
+                  <span>{isBn ? 'ক্যালেন্ডারে সেভ করুন' : 'Add to Calendar'}</span>
+                </button>
                 {data.contactPhone && (
                   <a
                     href={`tel:${data.contactPhone}`}
@@ -588,6 +662,45 @@ export const DigitalInvitationRenderer: React.FC<DigitalInvitationRendererProps>
               </div>
             </div>
           </motion.section>
+
+          {/* Dress Code & Wishes / Gift Note */}
+          {(data.dressCode || data.giftNote) && (
+            <motion.section
+              initial={{ opacity: 0, y: 18 }}
+              whileInView={{ opacity: 1, y: 0 }}
+              viewport={{ once: true, amount: 0.2 }}
+              className="px-6 pb-14 max-w-xl mx-auto"
+            >
+              <div className={`grid grid-cols-1 ${data.dressCode && data.giftNote ? 'sm:grid-cols-2' : ''} gap-3.5`}>
+                {data.dressCode && (
+                  <div
+                    className="rounded-2xl border p-5 text-center space-y-1.5"
+                    style={{ borderColor: `${data.accentColor}30`, backgroundColor: data.themeSurface }}
+                  >
+                    <Shirt className="w-4 h-4 mx-auto" style={{ color: data.accentColor }} />
+                    <p className="text-[11px] font-semibold opacity-75" style={{ color: data.accentColor }}>
+                      {isBn ? 'পোশাক বিধি' : 'Dress Code'}
+                    </p>
+                    <p className="text-xs sm:text-sm leading-relaxed">{data.dressCode}</p>
+                  </div>
+                )}
+                {data.giftNote && (
+                  <div
+                    className="rounded-2xl border p-5 text-center space-y-1.5"
+                    style={{ borderColor: `${data.accentColor}30`, backgroundColor: data.themeSurface }}
+                  >
+                    <HeartHandshake className="w-4 h-4 mx-auto" style={{ color: data.accentColor }} />
+                    <p className="text-[11px] font-semibold opacity-75" style={{ color: data.accentColor }}>
+                      {isBn ? 'দোয়া ও উপহার নোট' : 'Blessings & Gift Note'}
+                    </p>
+                    <p className="text-xs sm:text-sm leading-relaxed" style={{ color: data.mutedColor }}>
+                      {data.giftNote}
+                    </p>
+                  </div>
+                )}
+              </div>
+            </motion.section>
+          )}
 
           {/* RSVP Section */}
           {data.rsvpEnabled && (
@@ -717,7 +830,7 @@ export const DigitalInvitationRenderer: React.FC<DigitalInvitationRendererProps>
           {/* Footer Share Bar */}
           {shareUrl && !previewMode && (
             <footer className="px-6 pb-14 text-center space-y-3">
-              <div className="flex items-center justify-center gap-2">
+              <div className="flex flex-wrap items-center justify-center gap-2">
                 <button
                   type="button"
                   onClick={handleCopy}
@@ -726,6 +839,15 @@ export const DigitalInvitationRenderer: React.FC<DigitalInvitationRendererProps>
                 >
                   {copied ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
                   <span>{copied ? (isBn ? 'কপি হয়েছে' : 'Copied') : (isBn ? 'লিংক কপি করুন' : 'Copy Link')}</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={handleWhatsAppShare}
+                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg text-xs font-medium border cursor-pointer"
+                  style={{ borderColor: `${data.accentColor}55`, color: data.textColor }}
+                >
+                  <MessageCircle className="w-3.5 h-3.5" style={{ color: data.accentColor }} />
+                  <span>{isBn ? 'হোয়াটসঅ্যাপে পাঠান' : 'Share WhatsApp'}</span>
                 </button>
                 <button
                   type="button"

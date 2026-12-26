@@ -33,7 +33,7 @@ import { DigitalInvitationRenderer } from './DigitalInvitationRenderer';
 interface DigitalBuilderViewProps {
   lang: StudioLanguage;
   project: InvitationProject;
-  onSave: (project: InvitationProject) => void;
+  onSave: (project: InvitationProject) => void | boolean | Promise<boolean>;
   onBack: () => void;
   onNotify: (message: string) => void;
 }
@@ -68,6 +68,7 @@ export const DigitalBuilderView: React.FC<DigitalBuilderViewProps> = ({
   const [previewEnvelope, setPreviewEnvelope] = useState(false);
   const [previewKey, setPreviewKey] = useState(0);
   const [copied, setCopied] = useState(false);
+  const [isSaving, setIsSaving] = useState(false);
 
   useEffect(() => {
     loadStudioFonts();
@@ -87,25 +88,42 @@ export const DigitalBuilderView: React.FC<DigitalBuilderViewProps> = ({
     setData((prev) => ({ ...prev, ...patch }));
   };
 
-  const handleSave = (nextStatus?: 'draft' | 'published') => {
+  const handleSave = async (nextStatus?: 'draft' | 'published') => {
     const cleanSlug = slugifyEventTitle(shareSlug || title || 'event');
     const finalStatus = nextStatus || status;
     setShareSlug(cleanSlug);
     setStatus(finalStatus);
-    onSave({
-      ...project,
-      title: title.trim() || data.title || 'Untitled Invitation',
-      shareSlug: cleanSlug,
-      status: finalStatus,
-      eventDate: data.eventDateIso,
-      digitalData: data,
-      updatedAt: new Date().toISOString(),
-    });
-    onNotify(
-      finalStatus === 'published'
-        ? isBn ? `আমন্ত্রণটি /invite/${cleanSlug} লিংকে প্রকাশিত হয়েছে!` : `Published live at /invite/${cleanSlug}!`
-        : isBn ? 'ড্রাফট সংরক্ষিত হয়েছে।' : 'Draft saved.'
-    );
+    setIsSaving(true);
+    try {
+      const result = await onSave({
+        ...project,
+        title: title.trim() || data.title || 'Untitled Invitation',
+        shareSlug: cleanSlug,
+        status: finalStatus,
+        eventDate: data.eventDateIso,
+        digitalData: data,
+        updatedAt: new Date().toISOString(),
+      });
+      if (finalStatus === 'published') {
+        if (result === false) {
+          onNotify(
+            isBn
+              ? 'শুধু এই ব্রাউজারে সেভ হয়েছে। ক্লাউড সংযোগ যাচাই করে আবার আপডেট করুন।'
+              : 'Saved locally. Check connection and try publishing again for live links.'
+          );
+        } else {
+          onNotify(
+            isBn
+              ? `সবার জন্য প্রকাশিত হয়েছে: /invite/${cleanSlug}`
+              : `Published live at /invite/${cleanSlug}!`
+          );
+        }
+      } else {
+        onNotify(isBn ? 'ড্রাফট সংরক্ষিত হয়েছে।' : 'Draft saved.');
+      }
+    } finally {
+      setIsSaving(false);
+    }
   };
 
   const handleCopyLink = async () => {
@@ -210,19 +228,27 @@ export const DigitalBuilderView: React.FC<DigitalBuilderViewProps> = ({
           )}
           <button
             type="button"
+            disabled={isSaving}
             onClick={() => handleSave('draft')}
-            className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold cursor-pointer"
+            className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold cursor-pointer disabled:opacity-60"
           >
             <Save className="w-3.5 h-3.5" />
             <span>{isBn ? 'ড্রাফট সেভ' : 'Save Draft'}</span>
           </button>
           <button
             type="button"
+            disabled={isSaving}
             onClick={() => handleSave('published')}
-            className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-[#0F766E] hover:bg-[#0D635D] text-white text-xs font-semibold cursor-pointer"
+            className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-[#0F766E] hover:bg-[#0D635D] text-white text-xs font-semibold cursor-pointer disabled:opacity-60"
           >
             <Send className="w-3.5 h-3.5" />
-            <span>{status === 'published' ? (isBn ? 'আপডেট করুন' : 'Update Live') : (isBn ? 'পাবলিশ করুন' : 'Publish')}</span>
+            <span>
+              {isSaving
+                ? isBn ? 'সেভ হচ্ছে...' : 'Saving...'
+                : status === 'published'
+                ? isBn ? 'আপডেট করুন' : 'Update Live'
+                : isBn ? 'পাবলিশ করুন' : 'Publish'}
+            </span>
           </button>
         </div>
       </div>
@@ -268,6 +294,17 @@ export const DigitalBuilderView: React.FC<DigitalBuilderViewProps> = ({
                       className="flex-1 px-2.5 py-2 bg-white text-slate-900 font-mono text-xs focus:outline-none"
                     />
                   </div>
+                </div>
+
+                <div>
+                  <label className="font-medium text-slate-700 block mb-1">{isBn ? 'উদ্বোধনী বাণী / বিসমিল্লাহ (ঐচ্ছিক)' : 'Opening Greeting (Optional)'}</label>
+                  <input
+                    type="text"
+                    value={data.openingGreeting || ''}
+                    onChange={(e) => update({ openingGreeting: e.target.value })}
+                    placeholder={isBn ? 'বিসমিল্লাহির রাহমানির রাহীম' : 'With blessings & gratitude'}
+                    className="w-full px-3 py-2 rounded-lg border border-slate-200 focus:outline-none focus:border-[#0F766E]"
+                  />
                 </div>
 
                 <div>
@@ -340,6 +377,16 @@ export const DigitalBuilderView: React.FC<DigitalBuilderViewProps> = ({
                     className="w-full px-3 py-2 rounded-lg border border-slate-200 focus:outline-none focus:border-[#0F766E]"
                   />
                 </div>
+
+                <label className="flex items-center justify-between pt-2 border-t border-slate-100 cursor-pointer">
+                  <span className="font-medium text-slate-800">{isBn ? 'লাইভ কাউন্টডাউন টাইমার দেখান' : 'Show Live Countdown Timer'}</span>
+                  <input
+                    type="checkbox"
+                    checked={data.showCountdown !== false}
+                    onChange={(e) => update({ showCountdown: e.target.checked })}
+                    className="w-4 h-4 accent-[#0F766E]"
+                  />
+                </label>
               </>
             )}
 
@@ -666,6 +713,26 @@ export const DigitalBuilderView: React.FC<DigitalBuilderViewProps> = ({
                     type="text"
                     value={data.contactPhone}
                     onChange={(e) => update({ contactPhone: e.target.value })}
+                    className="w-full px-3 py-2 rounded-lg border border-slate-200"
+                  />
+                </div>
+                <div>
+                  <label className="font-medium text-slate-700 block mb-1">{isBn ? 'পোশাক বিধি / ড্রেস কোড (ঐচ্ছিক)' : 'Dress Code (Optional)'}</label>
+                  <input
+                    type="text"
+                    value={data.dressCode || ''}
+                    onChange={(e) => update({ dressCode: e.target.value })}
+                    placeholder={isBn ? 'ঐতিহ্যবাহী / ফরমাল পোশাক' : 'Traditional / Formal Attire'}
+                    className="w-full px-3 py-2 rounded-lg border border-slate-200"
+                  />
+                </div>
+                <div>
+                  <label className="font-medium text-slate-700 block mb-1">{isBn ? 'দোয়া ও উপহার নোট (ঐচ্ছিক)' : 'Blessings & Gift Note (Optional)'}</label>
+                  <textarea
+                    rows={2}
+                    value={data.giftNote || ''}
+                    onChange={(e) => update({ giftNote: e.target.value })}
+                    placeholder={isBn ? 'আপনার উপস্থিতি ও দোয়াই আমাদের সবচেয়ে বড় উপহার।' : 'Your presence and blessings are our greatest gift.'}
                     className="w-full px-3 py-2 rounded-lg border border-slate-200"
                   />
                 </div>

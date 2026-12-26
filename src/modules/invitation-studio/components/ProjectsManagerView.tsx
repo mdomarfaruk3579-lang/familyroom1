@@ -150,7 +150,7 @@ export const ProjectsManagerView: React.FC<ProjectsManagerViewProps> = ({
         </div>
       ) : (
         <div className="bg-white rounded-xl border border-slate-200 overflow-x-auto">
-          <table className="w-full text-left text-xs">
+          <table className="w-full min-w-[580px] text-left text-xs">
             <thead className="border-b border-slate-200 bg-slate-50 text-slate-500 font-medium">
               <tr>
                 <th className="py-2.5 px-4">{isBn ? 'শিরোনাম' : 'Title'}</th>
@@ -286,7 +286,7 @@ export const ProjectsManagerView: React.FC<ProjectsManagerViewProps> = ({
             </div>
           ) : (
             <div className="bg-white rounded-xl border border-slate-200 overflow-x-auto">
-              <table className="w-full text-left text-xs">
+              <table className="w-full min-w-[540px] text-left text-xs">
                 <thead className="border-b border-slate-200 bg-slate-50 text-slate-500 font-medium">
                   <tr>
                     <th className="py-2.5 px-4">{isBn ? 'অতিথির নাম' : 'Guest Name'}</th>
