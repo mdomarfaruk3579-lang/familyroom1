@@ -343,6 +343,71 @@ h1, h2, h3 {
   );
 }
 
+/* Seamless unlimited glassy light-sweep loop across hero title text */
+@keyframes family-chart-glass-base {
+  0% {
+    background-position: 0% 50%;
+  }
+  100% {
+    background-position: -200% 50%;
+  }
+}
+
+@keyframes family-chart-glass-beam {
+  0% {
+    background-position: 200% 0%;
+  }
+  100% {
+    background-position: -100% 0%;
+  }
+}
+
+.title-glass-shimmer {
+  position: relative;
+  display: inline-block;
+  padding: 0.08em 0.04em;
+  color: transparent;
+  -webkit-background-clip: text;
+  background-clip: text;
+  background-repeat: repeat-x;
+  background-image: linear-gradient(
+    90deg,
+    #0A1C33 0%,
+    #0D4154 25%,
+    #0B5E68 48%,
+    #7F472B 70%,
+    #0D4154 88%,
+    #0A1C33 100%
+  );
+  background-size: 200% 100%;
+  animation: family-chart-glass-base 8s linear infinite;
+  filter: drop-shadow(0 1px 4px rgba(10, 28, 51, 0.14));
+}
+
+.title-glass-shimmer::after {
+  content: attr(data-text);
+  position: absolute;
+  inset: 0;
+  padding: 0.08em 0.04em;
+  color: transparent;
+  -webkit-background-clip: text;
+  background-clip: text;
+  background-repeat: no-repeat;
+  background-image: linear-gradient(
+    115deg,
+    transparent 0%,
+    transparent 40%,
+    rgba(255, 255, 255, 0.22) 48%,
+    rgba(232, 248, 250, 0.34) 52%,
+    rgba(255, 255, 255, 0.16) 56%,
+    transparent 64%,
+    transparent 100%
+  );
+  background-size: 220% 100%;
+  animation: family-chart-glass-beam 5.2s linear infinite;
+  pointer-events: none;
+}
+
 /* Ambient orb classes kept as lightweight no-ops for backwards compatibility */
 .animate-orb-a,
 .animate-orb-b,
@@ -393,6 +458,16 @@ h1, h2, h3 {
     display: none;
   }
 
+  .title-glass-shimmer {
+    animation: none !important;
+    background-position: 35% 50%;
+  }
+
+  .title-glass-shimmer::after {
+    animation: none !important;
+    display: none;
+  }
+
   .glass-card,
   .glass-card-active,
   .glass-panel,
@@ -401,4 +476,67 @@ h1, h2, h3 {
   .glass-transition {
     transition: none !important;
   }
+
+  .ny-gold-shimmer,
+  .ny-bulb-twinkle,
+  .ny-crest-spin {
+    animation: none !important;
+  }
+}
+
+/* ---- Subtle Luxury New Year Festive Vibe ---- */
+@keyframes ny-gold-sweep {
+  0% {
+    background-position: 0% 50%;
+  }
+  100% {
+    background-position: -200% 50%;
+  }
+}
+
+@keyframes ny-bulb-glow {
+  0%, 100% {
+    opacity: 0.45;
+    transform: scale(0.88);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.18);
+  }
+}
+
+@keyframes ny-slow-spin {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.ny-gold-shimmer {
+  background-image: linear-gradient(
+    90deg,
+    #D6A85A 0%,
+    #FFF6DC 24%,
+    #F1C97A 44%,
+    #7CE7DF 64%,
+    #FFF3D1 82%,
+    #D6A85A 100%
+  );
+  background-size: 200% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  animation: ny-gold-sweep 4.5s linear infinite;
+}
+
+.ny-bulb-twinkle {
+  animation: ny-bulb-glow 2.8s ease-in-out infinite;
+  will-change: transform, opacity;
+}
+
+.ny-crest-spin {
+  animation: ny-slow-spin 28s linear infinite;
+  will-change: transform;
 }

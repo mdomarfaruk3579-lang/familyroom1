@@ -50,6 +50,85 @@ const getUnmarriedRank = (role: string): number => {
   return 8;
 };
 
+const PDF_GOOGLE_FONTS_URL =
+  'https://fonts.googleapis.com/css2?family=Hind+Siliguri:wght@400;500;600;700&family=Noto+Serif+Bengali:wght@600;700&display=swap';
+
+let cachedPdfFontEmbedCss: string | null = null;
+
+const blobToDataUrl = (blob: Blob, url: string): Promise<string> =>
+  new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onloadend = () => {
+      const result = typeof reader.result === 'string' ? reader.result : '';
+      if (!result) {
+        reject(new Error('Empty font data URL'));
+        return;
+      }
+      if (url.toLowerCase().includes('.woff2') && !result.startsWith('data:font/woff2')) {
+        const commaIdx = result.indexOf(',');
+        resolve(commaIdx >= 0 ? `data:font/woff2;base64,${result.slice(commaIdx + 1)}` : result);
+        return;
+      }
+      resolve(result);
+    };
+    reader.onerror = () => reject(reader.error || new Error('Failed to read font blob'));
+    reader.readAsDataURL(blob);
+  });
+
+const buildInlinePdfFontCss = async (): Promise<string | undefined> => {
+  if (cachedPdfFontEmbedCss) return cachedPdfFontEmbedCss;
+  try {
+    const res = await fetch(PDF_GOOGLE_FONTS_URL, { mode: 'cors', credentials: 'omit' });
+    if (!res.ok) return undefined;
+    const rawCss = await res.text();
+    const blockRegex = /(?:\/\*\s*([^*]+?)\s*\*\/\s*)?@font-face\s*\{[^}]+\}/gi;
+    const keptBlocks: string[] = [];
+    let match: RegExpExecArray | null;
+    while ((match = blockRegex.exec(rawCss)) !== null) {
+      const subset = (match[1] || '').trim().toLowerCase();
+      const block = match[0];
+      // Keep only Bengali and Latin subsets to cover all Bangla/English text & punctuation while staying compact
+      if (!subset || subset === 'bengali' || subset === 'latin') {
+        keptBlocks.push(block.replace(/font-display\s*:\s*[^;]+;/i, 'font-display: block;'));
+      }
+    }
+    if (keptBlocks.length === 0) return undefined;
+
+    const urlCache = new Map<string, string>();
+    const urlRegex = /url\(["']?(https:\/\/[^"')]+)["']?\)/g;
+
+    const inlinedBlocks = await Promise.all(
+      keptBlocks.map(async block => {
+        const urls = Array.from(new Set(Array.from(block.matchAll(urlRegex), m => m[1])));
+        let nextBlock = block;
+        await Promise.all(
+          urls.map(async fontUrl => {
+            try {
+              let dataUrl = urlCache.get(fontUrl);
+              if (!dataUrl) {
+                const fontRes = await fetch(fontUrl, { mode: 'cors', credentials: 'omit' });
+                if (!fontRes.ok) return;
+                const blob = await fontRes.blob();
+                dataUrl = await blobToDataUrl(blob, fontUrl);
+                urlCache.set(fontUrl, dataUrl);
+              }
+              nextBlock = nextBlock.split(fontUrl).join(dataUrl);
+            } catch {}
+          })
+        );
+        return nextBlock;
+      })
+    );
+
+    const validBlocks = inlinedBlocks.filter(block => block.includes('data:font/') || block.includes('data:application/'));
+    if (validBlocks.length > 0) {
+      cachedPdfFontEmbedCss = validBlocks.join('\n');
+      return cachedPdfFontEmbedCss;
+    }
+  } catch {}
+  return undefined;
+};
+
 export const FamilyTreePdfDownloader = forwardRef<FamilyTreePdfDownloaderRef, FamilyTreePdfDownloaderProps>(
   ({ members }, ref) => {
     const page1Ref = useRef<HTMLDivElement>(null);
@@ -304,51 +383,87 @@ export const FamilyTreePdfDownloader = forwardRef<FamilyTreePdfDownloaderRef, Fa
     const waitForPaint = () =>
       new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
 
-    const capturePage = async (node: HTMLDivElement, label: string): Promise<string> => {
-      const { toJpeg } = await import('html-to-image');
-      if (typeof document !== 'undefined' && document.fonts?.ready) {
-        try {
-          await document.fonts.ready;
-        } catch {}
-      }
+    const ensureBengaliFontsLoaded = async () => {
+      if (typeof document === 'undefined' || !document.fonts) return;
+      try {
+        await Promise.allSettled([
+          document.fonts.load('400 14px "Hind Siliguri"'),
+          document.fonts.load('500 14px "Hind Siliguri"'),
+          document.fonts.load('600 16px "Hind Siliguri"'),
+          document.fonts.load('700 18px "Hind Siliguri"'),
+          document.fonts.load('600 20px "Noto Serif Bengali"'),
+          document.fonts.load('700 28px "Noto Serif Bengali"'),
+        ]);
+        await document.fonts.ready;
+      } catch {}
+    };
+
+    const getPdfFontEmbedCss = async (node: HTMLDivElement): Promise<string | undefined> => {
+      const inlineCss = await buildInlinePdfFontCss();
+      if (inlineCss) return inlineCss;
+      try {
+        const { getFontEmbedCSS } = await import('html-to-image');
+        const css = await getFontEmbedCSS(node, { preferredFontFormat: 'woff2' });
+        if (css && (css.includes('data:font/') || css.includes('data:application/'))) {
+          return css;
+        }
+      } catch {}
+      // Never return raw external Google Fonts URLs (blocked inside SVG foreignObject)
+      return undefined;
+    };
+
+    const capturePage = async (
+      node: HTMLDivElement,
+      label: string,
+      fontEmbedCSS?: string
+    ): Promise<{ dataUrl: string; format: 'PNG' | 'JPEG' }> => {
+      const { toPng, toJpeg } = await import('html-to-image');
       await waitForPaint();
 
       const captureWidth = 1500;
-      const captureHeight = Math.max(1040, node.scrollHeight);
+      const rectHeight = Math.ceil(node.getBoundingClientRect().height);
+      const captureHeight = Math.max(1060, rectHeight + 4, Math.ceil(node.scrollHeight) + 8);
 
       const baseOptions = {
-        quality: 0.96,
         backgroundColor: '#FAF8F4',
         width: captureWidth,
         height: captureHeight,
         canvasWidth: captureWidth * 2,
         canvasHeight: captureHeight * 2,
+        pixelRatio: 2,
+        skipAutoScale: true,
+        cacheBust: false,
+        skipFonts: fontEmbedCSS ? false : true,
+        fontEmbedCSS,
         style: {
           margin: '0',
           opacity: '1',
+          visibility: 'visible',
           transform: 'none',
-          fontFamily: "'Hind Siliguri', 'Noto Sans Bengali', sans-serif",
+          boxSizing: 'border-box',
+          fontFamily: "'Hind Siliguri', sans-serif",
+          lineHeight: '1.5',
+          letterSpacing: '0px',
+          wordSpacing: '0px',
+          fontKerning: 'normal',
+          textRendering: 'geometricPrecision',
           WebkitFontSmoothing: 'antialiased',
         } as Record<string, string>,
-        skipAutoScale: true,
       };
 
       try {
-        return await toJpeg(node, {
-          ...baseOptions,
-          pixelRatio: 2,
-          cacheBust: true,
-        });
+        const dataUrl = await toPng(node, baseOptions);
+        return { dataUrl, format: 'PNG' };
       } catch (err) {
-        console.warn(`Retrying ${label} without cacheBust:`, err);
-        return await toJpeg(node, {
+        console.warn(`PNG capture failed for ${label}, retrying JPEG:`, err);
+        const dataUrl = await toJpeg(node, {
           ...baseOptions,
-          quality: 0.93,
-          pixelRatio: 1.5,
-          canvasWidth: Math.round(captureWidth * 1.5),
-          canvasHeight: Math.round(captureHeight * 1.5),
-          cacheBust: false,
+          quality: 0.96,
+          pixelRatio: 1.75,
+          canvasWidth: Math.round(captureWidth * 1.75),
+          canvasHeight: Math.round(captureHeight * 1.75),
         });
+        return { dataUrl, format: 'JPEG' };
       }
     };
 
@@ -365,18 +480,21 @@ export const FamilyTreePdfDownloader = forwardRef<FamilyTreePdfDownloaderRef, Fa
         if (!page1Ref.current || !page2Ref.current || !page3Ref.current) return false;
 
         try {
-          const imgData1 = await capturePage(page1Ref.current, 'Page 1');
-          const imgData2 = await capturePage(page2Ref.current, 'Page 2');
-          const imgData3 = await capturePage(page3Ref.current, 'Page 3');
+          await ensureBengaliFontsLoaded();
+          const fontEmbedCSS = await getPdfFontEmbedCss(page1Ref.current);
 
-          if (!imgData1 || !imgData2 || !imgData3) {
+          const shot1 = await capturePage(page1Ref.current, 'Page 1', fontEmbedCSS);
+          const shot2 = await capturePage(page2Ref.current, 'Page 2', fontEmbedCSS);
+          const shot3 = await capturePage(page3Ref.current, 'Page 3', fontEmbedCSS);
+
+          if (!shot1.dataUrl || !shot2.dataUrl || !shot3.dataUrl) {
             throw new Error('Failed to render PDF page images');
           }
 
           const [img1, img2, img3] = await Promise.all([
-            loadImage(imgData1, 'Page 1'),
-            loadImage(imgData2, 'Page 2'),
-            loadImage(imgData3, 'Page 3'),
+            loadImage(shot1.dataUrl, 'Page 1'),
+            loadImage(shot2.dataUrl, 'Page 2'),
+            loadImage(shot3.dataUrl, 'Page 3'),
           ]);
 
           const { default: jsPDF } = await import('jspdf');
@@ -389,7 +507,11 @@ export const FamilyTreePdfDownloader = forwardRef<FamilyTreePdfDownloaderRef, Fa
           const pdfWidth = pdf.internal.pageSize.getWidth();
           const pdfHeight = pdf.internal.pageSize.getHeight();
 
-          const addFitPage = (img: HTMLImageElement, data: string, first = false) => {
+          const addFitPage = (
+            img: HTMLImageElement,
+            shot: { dataUrl: string; format: 'PNG' | 'JPEG' },
+            first = false
+          ) => {
             if (!first) pdf.addPage();
             const ratioHeight = (img.naturalHeight * pdfWidth) / img.naturalWidth;
             let drawWidth = pdfWidth;
@@ -405,12 +527,12 @@ export const FamilyTreePdfDownloader = forwardRef<FamilyTreePdfDownloaderRef, Fa
               offsetY = (pdfHeight - drawHeight) / 2;
             }
 
-            pdf.addImage(data, 'JPEG', offsetX, offsetY, drawWidth, drawHeight);
+            pdf.addImage(shot.dataUrl, shot.format, offsetX, offsetY, drawWidth, drawHeight, undefined, 'FAST');
           };
 
-          addFitPage(img1, imgData1, true);
-          addFitPage(img2, imgData2);
-          addFitPage(img3, imgData3);
+          addFitPage(img1, shot1, true);
+          addFitPage(img2, shot2);
+          addFitPage(img3, shot3);
 
           pdf.save('Family_Tree_Full_List.pdf');
           return true;
@@ -431,14 +553,23 @@ export const FamilyTreePdfDownloader = forwardRef<FamilyTreePdfDownloaderRef, Fa
     const hiddenUnmarriedCount = Math.max(0, unmarriedMembers.length - visibleUnmarried.length);
 
     const pdfBaseFont: React.CSSProperties = {
-      fontFamily: "'Hind Siliguri', 'Noto Sans Bengali', sans-serif",
-      lineHeight: 1.45,
+      fontFamily: "'Hind Siliguri', sans-serif",
+      lineHeight: 1.5,
+      letterSpacing: '0px',
+      wordSpacing: '0px',
+      fontKerning: 'normal',
+      textRendering: 'geometricPrecision',
       WebkitFontSmoothing: 'antialiased',
     };
 
     const pdfSerifFont: React.CSSProperties = {
-      fontFamily: "'Noto Serif Bengali', 'Playfair Display', Georgia, serif",
-      lineHeight: 1.35,
+      fontFamily: "'Noto Serif Bengali', 'Hind Siliguri', Georgia, serif",
+      lineHeight: 1.45,
+      letterSpacing: '0px',
+      wordSpacing: '0px',
+      fontKerning: 'normal',
+      textRendering: 'geometricPrecision',
+      textWrap: 'wrap',
     };
 
     return (
@@ -446,12 +577,12 @@ export const FamilyTreePdfDownloader = forwardRef<FamilyTreePdfDownloaderRef, Fa
         style={{
           position: 'fixed',
           top: 0,
-          left: 0,
-          width: 0,
-          height: 0,
-          overflow: 'hidden',
+          left: '-12000px',
+          width: '1500px',
           pointerEvents: 'none',
-          zIndex: -1,
+          zIndex: -10,
+          opacity: 1,
+          visibility: 'visible',
         }}
         aria-hidden="true"
       >
@@ -478,17 +609,17 @@ export const FamilyTreePdfDownloader = forwardRef<FamilyTreePdfDownloaderRef, Fa
             }}
             className="text-center p-6 mb-6 rounded-2xl text-white border border-[#E8C99B]/55"
           >
-            <div className="inline-flex items-center gap-2 px-4 py-1 rounded-full bg-white/10 text-[#E8C99B] font-bold text-xs mb-2 border border-[#E8C99B]/40">
-              <Sparkles className="w-3.5 h-3.5 text-[#E8C99B]" />
+            <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-white/10 text-[#E8C99B] font-bold text-xs leading-normal mb-2 border border-[#E8C99B]/40">
+              <Sparkles className="w-3.5 h-3.5 text-[#E8C99B] shrink-0" />
               <span>পারিবারিক ঐতিহ্য ও বংশপরম্পরা • FAMILY ARCHIVE</span>
             </div>
-            <h1 style={pdfSerifFont} className="text-3xl font-extrabold text-[#FFF7EA] tracking-wide mb-1.5">
+            <h1 style={pdfSerifFont} className="text-3xl font-bold text-[#FFF7EA] mb-1.5">
               হাজী মোঃ সামছুজ্জোহা ও কুতুরের নেসা পরিবার
             </h1>
             <p className="text-sm text-[#CBE7EA] font-medium leading-relaxed">
               সম্পূর্ণ বংশলতিকা ও পারিবারিক বিবরণী (দাদা-দাদি ও ৪ জন ছেলে) • পৃষ্ঠা ১
             </p>
-            <p className="text-[11px] text-[#E8C99B]/85 mt-1">
+            <p className="text-[11px] text-[#E8C99B]/85 leading-normal mt-1">
               ডাউনলোড তারিখ: {downloadDateText} • মোট সদস্য: {members.length} জন
             </p>
           </div>
@@ -501,17 +632,17 @@ export const FamilyTreePdfDownloader = forwardRef<FamilyTreePdfDownloaderRef, Fa
               }}
               className="max-w-2xl mx-auto text-white p-4 rounded-2xl border-2 border-[#E8C99B]/70 text-center"
             >
-              <div className="inline-block px-3.5 py-0.5 rounded-full bg-[#E8C99B]/20 text-[#F3DFB8] text-[11px] font-bold uppercase tracking-wider mb-1.5 border border-[#E8C99B]/40">
+              <div className="inline-block px-3.5 py-1 rounded-full bg-[#E8C99B]/20 text-[#F3DFB8] text-[11px] font-bold leading-normal mb-2 border border-[#E8C99B]/40">
                 মূল অভিভাবক (Grandparents)
               </div>
               <div className="flex items-center justify-center gap-8 text-center">
                 <div>
-                  <h3 className="font-serif font-bold text-xl text-[#FCECC8]">
+                  <h3 style={pdfSerifFont} className="font-bold text-xl text-[#FCECC8]">
                     {grandpas[0]?.name || 'মরহুম হাজী মোঃ সামছুজ্জোহা'}
                   </h3>
-                  <p className="text-xs text-[#C7DCE3] font-medium mt-0.5">দাদা (পরিবারের প্রতিষ্ঠাতা)</p>
+                  <p className="text-xs text-[#C7DCE3] font-medium leading-normal mt-0.5">দাদা (পরিবারের প্রতিষ্ঠাতা)</p>
                   {grandpas[0]?.currentlyLiveIn && grandpas[0]?.currentlyLiveIn !== 'Bangladesh' && (
-                    <span className="text-[10px] text-emerald-300">
+                    <span className="text-[10px] text-emerald-300 leading-normal">
                       {getCountryDisplay(grandpas[0].currentlyLiveIn).flag} {getCountryDisplay(grandpas[0].currentlyLiveIn).name}
                     </span>
                   )}
@@ -520,12 +651,12 @@ export const FamilyTreePdfDownloader = forwardRef<FamilyTreePdfDownloaderRef, Fa
                 <div className="text-2xl text-[#E8C99B] font-bold">✦</div>
 
                 <div>
-                  <h3 className="font-serif font-bold text-xl text-[#FCECC8]">
+                  <h3 style={pdfSerifFont} className="font-bold text-xl text-[#FCECC8]">
                     {grandmas[0]?.name || 'মরহুমা কুতুরের নেসা'}
                   </h3>
-                  <p className="text-xs text-[#C7DCE3] font-medium mt-0.5">দাদি (পরিবারের রত্নগর্ভা)</p>
+                  <p className="text-xs text-[#C7DCE3] font-medium leading-normal mt-0.5">দাদি (পরিবারের রত্নগর্ভা)</p>
                   {grandmas[0]?.currentlyLiveIn && grandmas[0]?.currentlyLiveIn !== 'Bangladesh' && (
-                    <span className="text-[10px] text-emerald-300">
+                    <span className="text-[10px] text-emerald-300 leading-normal">
                       {getCountryDisplay(grandmas[0].currentlyLiveIn).flag} {getCountryDisplay(grandmas[0].currentlyLiveIn).name}
                     </span>
                   )}
@@ -537,11 +668,11 @@ export const FamilyTreePdfDownloader = forwardRef<FamilyTreePdfDownloaderRef, Fa
           {/* 2. 4 Boxes for 4 Sons */}
           <div className="mb-4 flex-1">
             <div className="flex items-center justify-between mb-4 pb-2 border-b-2 border-[#C88A5B]/50">
-              <h2 className="text-xl font-serif font-bold text-[#0F223A] flex items-center gap-2">
-                <span className="w-3 h-3 rounded-full bg-[#0E7C86] inline-block"></span>
+              <h2 style={pdfSerifFont} className="text-xl font-bold text-[#0F223A] flex items-center gap-2">
+                <span className="w-3 h-3 rounded-full bg-[#0E7C86] inline-block shrink-0"></span>
                 <span>১ম সারি: ৪ জন ছেলে ও তাদের পরিবার</span>
               </h2>
-              <span className="text-xs font-bold text-[#0C3848] bg-[#E2F2F3] px-3 py-1 rounded-full border border-[#0E7C86]/30">
+              <span className="text-xs font-bold text-[#0C3848] bg-[#E2F2F3] px-3 py-1 rounded-full border border-[#0E7C86]/30 leading-normal">
                 মোট {sons.length}টি পরিবার • আমাদের বংশ: {ourLineage.length} জন
               </span>
             </div>
@@ -560,14 +691,14 @@ export const FamilyTreePdfDownloader = forwardRef<FamilyTreePdfDownloaderRef, Fa
                       }}
                       className="text-white p-3.5 text-center border-b-2 border-[#E8C99B]"
                     >
-                      <span className="text-[11px] font-bold text-[#E8C99B] tracking-wide block mb-0.5">
+                      <span className="text-[11px] font-bold text-[#E8C99B] leading-normal block mb-0.5">
                         {idx === 0 ? '১ম ছেলে (বড় ছেলে)' : idx === 1 ? '২য় ছেলে (মেজো ছেলে)' : idx === 2 ? '৩য় ছেলে (সেজো ছেলে)' : '৪র্থ ছেলে (ছোট ছেলে)'}
                       </span>
                       <h3 style={pdfSerifFont} className="font-bold text-base text-white mt-0.5 break-words">
                         {item.member.name}
                       </h3>
                       {item.member.currentlyLiveIn && item.member.currentlyLiveIn !== 'Bangladesh' && (
-                        <span className="inline-flex items-center gap-1 text-[10px] bg-emerald-950 text-emerald-300 px-2 py-0.5 rounded-full mt-1.5 border border-emerald-400/40">
+                        <span className="inline-flex items-center gap-1 text-[10px] bg-emerald-950 text-emerald-300 px-2 py-1 rounded-full mt-1.5 border border-emerald-400/40 leading-normal">
                           <span>{sonCountry.flag}</span> <span>{sonCountry.name}</span>
                         </span>
                       )}
@@ -601,10 +732,10 @@ export const FamilyTreePdfDownloader = forwardRef<FamilyTreePdfDownloaderRef, Fa
                               return (
                                 <div key={c.member.id} className="p-2.5 bg-white rounded-xl border border-slate-200">
                                   <div className="flex items-start justify-between gap-2">
-                                    <div className="font-bold text-[#0F223A] text-xs leading-relaxed break-words">
+                                    <div className="font-bold text-[#0F223A] text-xs leading-relaxed break-words flex-1 min-w-0">
                                       {cIdx + 1}. {c.member.name}
                                     </div>
-                                    <span className="text-[10px] bg-[#EEF4F7] text-[#28485C] px-1.5 py-0.5 rounded font-medium shrink-0 whitespace-nowrap">
+                                    <span className="text-[10px] bg-[#EEF4F7] text-[#28485C] px-1.5 py-0.5 rounded font-medium leading-normal shrink-0 whitespace-nowrap">
                                       {c.member.role || 'সন্তান'}
                                     </span>
                                   </div>
@@ -651,9 +782,9 @@ export const FamilyTreePdfDownloader = forwardRef<FamilyTreePdfDownloaderRef, Fa
           </div>
 
           {/* Page 1 Footer */}
-          <div className="mt-4 pt-3 border-t border-[#D8CEBE] text-center text-xs text-slate-600 flex justify-between items-center">
+          <div className="mt-4 pt-3 border-t border-[#D8CEBE] text-center text-xs text-slate-600 flex justify-between items-center leading-normal">
             <span>পারিবারিক ওয়েবসাইট ও সংরক্ষণাগার (Family Room Archive)</span>
-            <span className="font-serif text-[#0F223A] font-bold">ঐক্য, সম্প্রীতি ও চিরন্তন ভালোবাসা</span>
+            <span style={pdfSerifFont} className="text-[#0F223A] font-bold">ঐক্য, সম্প্রীতি ও চিরন্তন ভালোবাসা</span>
             <span className="font-bold text-[#0F223A]">পৃষ্ঠা ১ এর ৩</span>
           </div>
         </div>
@@ -680,14 +811,14 @@ export const FamilyTreePdfDownloader = forwardRef<FamilyTreePdfDownloaderRef, Fa
             }}
             className="text-center p-6 mb-6 rounded-2xl text-white border border-[#E8C99B]/55"
           >
-            <div className="inline-flex items-center gap-2 px-4 py-1 rounded-full bg-white/10 text-[#F5D6B3] font-bold text-xs mb-2 border border-[#E8C99B]/40">
-              <Heart className="w-3.5 h-3.5 text-rose-300" />
+            <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-white/10 text-[#F5D6B3] font-bold text-xs leading-normal mb-2 border border-[#E8C99B]/40">
+              <Heart className="w-3.5 h-3.5 text-rose-300 shrink-0" />
               <span>ফুফুদের বংশ ও কন্যা সন্তানদের পরিবার</span>
             </div>
-            <h1 className="text-3xl font-serif font-extrabold text-[#FFF7EA] tracking-wide mb-1">
+            <h1 style={pdfSerifFont} className="text-3xl font-bold text-[#FFF7EA] mb-1">
               হাজী মোঃ সামছুজ্জোহা ও কুতুরের নেসা পরিবার
             </h1>
-            <p className="text-sm text-[#F4D8DF] font-medium">
+            <p className="text-sm text-[#F4D8DF] font-medium leading-relaxed">
               কন্যা সন্তান ও তাদের পরিবারসমূহের বিস্তারিত তালিকা • পৃষ্ঠা ২
             </p>
           </div>
@@ -695,11 +826,11 @@ export const FamilyTreePdfDownloader = forwardRef<FamilyTreePdfDownloaderRef, Fa
           {/* 5 Boxes for 5 Daughters */}
           <div className="mb-4 flex-1">
             <div className="flex items-center justify-between mb-4 pb-2 border-b-2 border-rose-400/50">
-              <h2 className="text-xl font-serif font-bold text-[#0F223A] flex items-center gap-2">
-                <span className="w-3 h-3 rounded-full bg-rose-600 inline-block"></span>
+              <h2 style={pdfSerifFont} className="text-xl font-bold text-[#0F223A] flex items-center gap-2">
+                <span className="w-3 h-3 rounded-full bg-rose-600 inline-block shrink-0"></span>
                 <span>২য় সারি: ৫ জন মেয়ে ও তাদের পরিবার</span>
               </h2>
-              <span className="text-xs font-bold text-rose-900 bg-rose-50 px-3 py-1 rounded-full border border-rose-200">
+              <span className="text-xs font-bold text-rose-900 bg-rose-50 px-3 py-1 rounded-full border border-rose-200 leading-normal">
                 মোট {daughters.length}টি পরিবার • ফুফুদের বংশ: {auntsLineage.length} জন
               </span>
             </div>
@@ -718,14 +849,14 @@ export const FamilyTreePdfDownloader = forwardRef<FamilyTreePdfDownloaderRef, Fa
                       }}
                       className="text-white p-3 text-center border-b-2 border-[#E8C99B]"
                     >
-                      <span className="text-[10.5px] font-bold text-[#F5D6B3] tracking-wide block mb-0.5">
+                      <span className="text-[10.5px] font-bold text-[#F5D6B3] leading-normal block mb-0.5">
                         {idx === 0 ? '১ম মেয়ে (বড় মেয়ে)' : idx === 1 ? '২য় মেয়ে (মেজো মেয়ে)' : idx === 2 ? '৩য় মেয়ে (সেজো মেয়ে)' : idx === 3 ? '৪র্থ মেয়ে' : '৫ম মেয়ে (ছোট মেয়ে)'}
                       </span>
                       <h3 style={pdfSerifFont} className="font-bold text-sm text-white mt-0.5 break-words">
                         {item.member.name}
                       </h3>
                       {item.member.currentlyLiveIn && item.member.currentlyLiveIn !== 'Bangladesh' && (
-                        <span className="inline-flex items-center gap-1 text-[10px] bg-emerald-950 text-emerald-300 px-1.5 py-0.5 rounded-full mt-1 border border-emerald-400/40">
+                        <span className="inline-flex items-center gap-1 text-[10px] bg-emerald-950 text-emerald-300 px-2 py-0.5 rounded-full mt-1 border border-emerald-400/40 leading-normal">
                           <span>{daughterCountry.flag}</span> <span>{daughterCountry.name}</span>
                         </span>
                       )}
@@ -759,10 +890,10 @@ export const FamilyTreePdfDownloader = forwardRef<FamilyTreePdfDownloaderRef, Fa
                               return (
                                 <div key={c.member.id} className="p-2 bg-white rounded-xl border border-slate-200">
                                   <div className="flex items-start justify-between gap-1.5">
-                                    <div className="font-bold text-[#0F223A] text-[11.5px] leading-relaxed break-words">
+                                    <div className="font-bold text-[#0F223A] text-[11.5px] leading-relaxed break-words flex-1 min-w-0">
                                       {cIdx + 1}. {c.member.name}
                                     </div>
-                                    <span className="text-[9.5px] bg-[#F7EFF2] text-[#5B253A] px-1.5 py-0.5 rounded font-medium shrink-0 whitespace-nowrap">
+                                    <span className="text-[9.5px] bg-[#F7EFF2] text-[#5B253A] px-1.5 py-0.5 rounded font-medium leading-normal shrink-0 whitespace-nowrap">
                                       {c.member.role || 'সন্তান'}
                                     </span>
                                   </div>
@@ -815,15 +946,15 @@ export const FamilyTreePdfDownloader = forwardRef<FamilyTreePdfDownloaderRef, Fa
                 <Users className="w-5 h-5 text-[#E8C99B]" />
               </div>
               <div>
-                <div className="text-sm font-serif font-bold text-[#FCECC8]">
+                <div style={pdfSerifFont} className="text-sm font-bold text-[#FCECC8]">
                   পরবর্তী পৃষ্ঠায় (পৃষ্ঠা ৩) থাকছে সম্পূর্ণ সদস্য বিন্যাস
                 </div>
-                <div className="text-[11px] text-[#CBE7EA]">
+                <div className="text-[11px] text-[#CBE7EA] leading-relaxed">
                   অবিবাহিত সংঘ (পদ অনুযায়ী তালিকা), আমাদের বংশ, ফুফুদের বংশ, ছেলেদের বউ, মেয়েদের জামাই, নাতি/নাত্নির সঙ্গী, শিশু ও প্রবাসী দেশভিত্তিক তালিকা সহ মোট ১৭টি ক্যাটাগরি।
                 </div>
               </div>
             </div>
-            <div className="flex items-center gap-3 shrink-0 text-xs">
+            <div className="flex items-center gap-3 shrink-0 text-xs leading-normal">
               <span className="px-3 py-1 rounded-full bg-white/10 border border-white/20 font-bold text-[#F3DFB8]">
                 মোট সদস্য: {members.length} জন
               </span>
@@ -834,9 +965,9 @@ export const FamilyTreePdfDownloader = forwardRef<FamilyTreePdfDownloaderRef, Fa
           </div>
 
           {/* Page 2 Footer */}
-          <div className="mt-4 pt-3 border-t border-[#D8CEBE] text-center text-xs text-slate-600 flex justify-between items-center">
+          <div className="mt-4 pt-3 border-t border-[#D8CEBE] text-center text-xs text-slate-600 flex justify-between items-center leading-normal">
             <span>পারিবারিক ওয়েবসাইট ও সংরক্ষণাগার (Family Room Archive)</span>
-            <span className="font-serif text-[#0F223A] font-bold">ঐক্য, সম্প্রীতি ও চিরন্তন ভালোবাসা</span>
+            <span style={pdfSerifFont} className="text-[#0F223A] font-bold">ঐক্য, সম্প্রীতি ও চিরন্তন ভালোবাসা</span>
             <span className="font-bold text-[#0F223A]">পৃষ্ঠা ২ এর ৩</span>
           </div>
         </div>
@@ -864,29 +995,29 @@ export const FamilyTreePdfDownloader = forwardRef<FamilyTreePdfDownloaderRef, Fa
             className="rounded-2xl p-5 mb-5 text-white border border-[#E8C99B]/60 flex items-center justify-between gap-6"
           >
             <div>
-              <div className="inline-flex items-center gap-2 px-3 py-0.5 rounded-full bg-[#E8C99B]/20 border border-[#E8C99B]/50 text-[#FCECC8] text-[11px] font-bold mb-1.5">
-                <Sparkles className="w-3.5 h-3.5 text-[#E8C99B]" />
+              <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#E8C99B]/20 border border-[#E8C99B]/50 text-[#FCECC8] text-[11px] font-bold leading-normal mb-1.5">
+                <Sparkles className="w-3.5 h-3.5 text-[#E8C99B] shrink-0" />
                 <span>সম্পূর্ণ সদস্য বিন্যাস ও পারিবারিক পরিসংখ্যান (ALL 17 CATEGORIES)</span>
               </div>
-              <h1 className="text-2xl font-serif font-extrabold text-white tracking-wide">
+              <h1 style={pdfSerifFont} className="text-2xl font-bold text-white">
                 হাজী মোঃ সামছুজ্জোহা ও কুতুরের নেসা পরিবার — সদস্য বিন্যাস রিপোর্ট
               </h1>
-              <p className="text-xs text-[#CBE7EA] mt-0.5">
+              <p className="text-xs text-[#CBE7EA] leading-relaxed mt-0.5">
                 অবিবাহিত সংঘ, বংশগত বিভাজন, বৈবাহিক সম্পর্ক, প্রজন্ম, লিঙ্গ ও প্রবাস অবস্থানের সম্পূর্ণ পরিসংখ্যান
               </p>
             </div>
             <div className="flex items-center gap-2.5 shrink-0">
               <div className="px-4 py-2 rounded-xl bg-white/10 border border-[#E8C99B]/45 text-center">
-                <div className="text-[10px] text-[#E8C99B] font-bold uppercase">মোট সদস্য</div>
-                <div className="text-2xl font-bold font-mono text-white leading-tight">{members.length}</div>
+                <div className="text-[10.5px] text-[#E8C99B] font-bold leading-normal">মোট সদস্য</div>
+                <div style={{ fontVariantNumeric: 'tabular-nums' }} className="text-2xl font-bold text-white leading-normal">{members.length}</div>
               </div>
               <div className="px-4 py-2 rounded-xl bg-teal-500/20 border border-teal-300/45 text-center">
-                <div className="text-[10px] text-teal-200 font-bold uppercase">দেশে আছেন</div>
-                <div className="text-2xl font-bold font-mono text-white leading-tight">{deshiMembers.length}</div>
+                <div className="text-[10.5px] text-teal-200 font-bold leading-normal">দেশে আছেন</div>
+                <div style={{ fontVariantNumeric: 'tabular-nums' }} className="text-2xl font-bold text-white leading-normal">{deshiMembers.length}</div>
               </div>
               <div className="px-4 py-2 rounded-xl bg-emerald-500/20 border border-emerald-300/45 text-center">
-                <div className="text-[10px] text-emerald-200 font-bold uppercase">প্রবাসী</div>
-                <div className="text-2xl font-bold font-mono text-white leading-tight">{probashiMembers.length}</div>
+                <div className="text-[10.5px] text-emerald-200 font-bold leading-normal">প্রবাসী</div>
+                <div style={{ fontVariantNumeric: 'tabular-nums' }} className="text-2xl font-bold text-white leading-normal">{probashiMembers.length}</div>
               </div>
             </div>
           </div>
@@ -894,11 +1025,11 @@ export const FamilyTreePdfDownloader = forwardRef<FamilyTreePdfDownloaderRef, Fa
           {/* All 17 Categories Grid */}
           <div className="mb-5">
             <div className="flex items-center justify-between mb-3 pb-1.5 border-b-2 border-[#0E7C86]/30">
-              <h2 className="text-base font-serif font-bold text-[#0F223A] flex items-center gap-2">
-                <UserCheck className="w-4 h-4 text-[#0E7C86]" />
+              <h2 style={pdfSerifFont} className="text-base font-bold text-[#0F223A] flex items-center gap-2">
+                <UserCheck className="w-4 h-4 text-[#0E7C86] shrink-0" />
                 <span>সদস্য বিন্যাসের সকল ১৭টি বিভাগ</span>
               </h2>
-              <span className="text-[11px] text-slate-600 font-medium">
+              <span className="text-[11px] text-slate-600 font-medium leading-normal">
                 প্রতিটি পরিসংখ্যান ওয়েবসাইটের লাইভ ডেটার সাথে সমন্বিত
               </span>
             </div>
@@ -919,7 +1050,7 @@ export const FamilyTreePdfDownloader = forwardRef<FamilyTreePdfDownloaderRef, Fa
                   <div className="flex items-start justify-between gap-2">
                     <span
                       style={{ color: stat.text === '#FFFFFF' ? stat.accent : '#0F223A' }}
-                      className="text-[11px] font-bold leading-snug"
+                      className="text-[11px] font-bold leading-normal"
                     >
                       {stat.label}
                     </span>
@@ -927,19 +1058,20 @@ export const FamilyTreePdfDownloader = forwardRef<FamilyTreePdfDownloaderRef, Fa
                       style={{
                         backgroundColor: stat.text === '#FFFFFF' ? 'rgba(255,255,255,0.14)' : 'rgba(15,34,58,0.08)',
                         color: stat.text === '#FFFFFF' ? '#FFFFFF' : '#0F223A',
+                        fontVariantNumeric: 'tabular-nums',
                       }}
-                      className="text-[10px] font-mono font-bold px-1.5 py-0.5 rounded shrink-0"
+                      className="text-[10px] font-bold px-1.5 py-0.5 rounded shrink-0 leading-normal"
                     >
                       {stat.share}
                     </span>
                   </div>
                   <div className="mt-1.5 flex items-baseline justify-between gap-2">
-                    <span className="text-2xl font-extrabold font-mono leading-none">
+                    <span style={{ fontVariantNumeric: 'tabular-nums' }} className="text-2xl font-bold leading-normal">
                       {stat.value}
-                      <span className="text-[11px] font-sans font-semibold opacity-75 ml-1">জন</span>
+                      <span className="text-[11px] font-semibold opacity-75 ml-1">জন</span>
                     </span>
                   </div>
-                  <div className="text-[10px] opacity-80 mt-1 leading-tight">{stat.sub}</div>
+                  <div className="text-[10px] opacity-80 mt-1 leading-normal">{stat.sub}</div>
                 </div>
               ))}
             </div>
@@ -956,12 +1088,12 @@ export const FamilyTreePdfDownloader = forwardRef<FamilyTreePdfDownloaderRef, Fa
                 className="px-4 py-2.5 text-white flex items-center justify-between border-b-2 border-[#E8C99B]"
               >
                 <div className="flex items-center gap-2">
-                  <Crown className="w-4 h-4 text-[#E8C99B]" />
-                  <span className="font-serif font-bold text-sm text-[#FFF7EA]">
+                  <Crown className="w-4 h-4 text-[#E8C99B] shrink-0" />
+                  <span style={pdfSerifFont} className="font-bold text-sm text-[#FFF7EA]">
                     অবিবাহিত সংঘ — পদ অনুযায়ী তালিকা
                   </span>
                 </div>
-                <span className="text-[10px] font-bold bg-[#E8C99B]/20 text-[#FCECC8] px-2.5 py-0.5 rounded-full border border-[#E8C99B]/40">
+                <span className="text-[10px] font-bold bg-[#E8C99B]/20 text-[#FCECC8] px-2.5 py-1 rounded-full border border-[#E8C99B]/40 leading-normal">
                   মোট {unmarriedMembers.length} জন
                 </span>
               </div>
@@ -988,17 +1120,18 @@ export const FamilyTreePdfDownloader = forwardRef<FamilyTreePdfDownloaderRef, Fa
                             isPresident ? 'col-span-2 border-2' : ''
                           }`}
                         >
-                          <div className="flex items-center gap-2 min-w-0">
+                          <div className="flex items-center gap-2 min-w-0 flex-1">
                             <span
                               style={{
                                 backgroundColor: isPresident ? '#0F223A' : isCommittee ? '#0E7C86' : '#CBD5E1',
                                 color: isPresident ? '#E8C99B' : isCommittee ? '#FFFFFF' : '#0F223A',
+                                fontVariantNumeric: 'tabular-nums',
                               }}
-                              className="w-5 h-5 rounded-full text-[10px] font-bold font-mono flex items-center justify-center shrink-0"
+                              className="w-5 h-5 rounded-full text-[10px] font-bold flex items-center justify-center shrink-0 leading-none"
                             >
                               {idx + 1}
                             </span>
-                            <span className="font-bold text-[#0F223A] text-[11.5px] leading-snug break-words">
+                            <span className="font-bold text-[#0F223A] text-[11.5px] leading-normal break-words">
                               {entry.member.name}
                             </span>
                           </div>
@@ -1007,7 +1140,9 @@ export const FamilyTreePdfDownloader = forwardRef<FamilyTreePdfDownloaderRef, Fa
                               backgroundColor: isPresident ? '#0F223A' : isCommittee ? '#D8F1F2' : '#E2E8F0',
                               color: isPresident ? '#FCECC8' : isCommittee ? '#0B4B53' : '#334155',
                             }}
-                            className="text-[9.5px] font-bold px-2 py-0.5 rounded-full shrink-0 whitespace-nowrap"
+                            className={`text-[9.5px] font-bold px-2 py-1 rounded-full shrink-0 leading-normal text-right ${
+                              isPresident ? 'whitespace-nowrap' : 'max-w-[52%]'
+                            }`}
                           >
                             {isPresident ? `👑 ${entry.effectiveRole}` : entry.effectiveRole}
                           </span>
@@ -1029,36 +1164,36 @@ export const FamilyTreePdfDownloader = forwardRef<FamilyTreePdfDownloaderRef, Fa
               {/* Lineage Comparison Card */}
               <div className="bg-white rounded-2xl border-2 border-[#D4C3A3] p-3.5">
                 <div className="flex items-center justify-between mb-2">
-                  <div className="flex items-center gap-1.5 text-xs font-serif font-bold text-[#0F223A]">
-                    <Shield className="w-4 h-4 text-[#C88A5B]" />
+                  <div style={pdfSerifFont} className="flex items-center gap-1.5 text-xs font-bold text-[#0F223A]">
+                    <Shield className="w-4 h-4 text-[#C88A5B] shrink-0" />
                     <span>বংশগত তুলনা (আমাদের বংশ বনাম ফুফুদের বংশ)</span>
                   </div>
                 </div>
                 <div className="w-full h-5 rounded-full overflow-hidden flex border border-slate-200 mb-2">
                   <div
-                    style={{ width: `${ourLineageShare}%`, backgroundColor: '#0F2B48' }}
+                    style={{ width: `${ourLineageShare}%`, backgroundColor: '#0F2B48', fontVariantNumeric: 'tabular-nums' }}
                     className="h-full flex items-center justify-center text-[10px] font-bold text-[#FCECC8]"
                   >
                     {ourLineageShare}%
                   </div>
                   <div
-                    style={{ width: `${auntsLineageShare}%`, backgroundColor: '#9C4B6D' }}
+                    style={{ width: `${auntsLineageShare}%`, backgroundColor: '#9C4B6D', fontVariantNumeric: 'tabular-nums' }}
                     className="h-full flex items-center justify-center text-[10px] font-bold text-white"
                   >
                     {auntsLineageShare}%
                   </div>
                 </div>
-                <div className="flex items-center justify-between text-[11px] font-semibold">
+                <div className="flex items-center justify-between text-[11px] font-semibold leading-normal">
                   <span className="text-[#0F2B48]">● আমাদের বংশ: {ourLineage.length} জন</span>
                   <span className="text-[#8B3357]">● ফুফুদের বংশ: {auntsLineage.length} জন</span>
                 </div>
-                <div className="grid grid-cols-2 gap-2 mt-2.5 pt-2 border-t border-slate-100 text-[10px] text-slate-700">
-                  <div className="flex items-center gap-1.5 bg-[#F4F8FA] px-2 py-1 rounded-lg">
-                    <Baby className="w-3.5 h-3.5 text-[#0E7C86]" />
+                <div className="grid grid-cols-2 gap-2 mt-2.5 pt-2 border-t border-slate-100 text-[10px] text-slate-700 leading-normal">
+                  <div className="flex items-center gap-1.5 bg-[#F4F8FA] px-2 py-1.5 rounded-lg">
+                    <Baby className="w-3.5 h-3.5 text-[#0E7C86] shrink-0" />
                     <span>শিশু (৮ বছরের কম): <strong>{childrenMembers.length} জন</strong></span>
                   </div>
-                  <div className="flex items-center gap-1.5 bg-[#F4F8FA] px-2 py-1 rounded-lg">
-                    <MapPin className="w-3.5 h-3.5 text-[#C88A5B]" />
+                  <div className="flex items-center gap-1.5 bg-[#F4F8FA] px-2 py-1.5 rounded-lg">
+                    <MapPin className="w-3.5 h-3.5 text-[#C88A5B] shrink-0" />
                     <span>দেশে অবস্থানরত: <strong>{deshiMembers.length} জন</strong></span>
                   </div>
                 </div>
@@ -1071,17 +1206,17 @@ export const FamilyTreePdfDownloader = forwardRef<FamilyTreePdfDownloaderRef, Fa
                   className="px-4 py-2 text-white flex items-center justify-between"
                 >
                   <div className="flex items-center gap-2">
-                    <Globe className="w-4 h-4 text-emerald-200" />
-                    <span className="font-serif font-bold text-xs">প্রবাসী সদস্যদের দেশভিত্তিক সংক্ষেপণ</span>
+                    <Globe className="w-4 h-4 text-emerald-200 shrink-0" />
+                    <span style={pdfSerifFont} className="font-bold text-xs">প্রবাসী সদস্যদের দেশভিত্তিক সংক্ষেপণ</span>
                   </div>
-                  <span className="text-[10px] font-bold bg-white/15 px-2 py-0.5 rounded-full">
+                  <span className="text-[10px] font-bold bg-white/15 px-2 py-0.5 rounded-full leading-normal">
                     {probashiMembers.length} জন
                   </span>
                 </div>
 
                 <div className="p-3 space-y-1.5 flex-1">
                   {probashiByCountry.length === 0 ? (
-                    <p className="text-xs text-slate-400 italic text-center py-6">
+                    <p className="text-xs text-slate-400 italic text-center py-6 leading-normal">
                       বর্তমানে কোনো প্রবাসী সদস্যের তথ্য নথিভুক্ত নেই।
                     </p>
                   ) : (
@@ -1090,22 +1225,25 @@ export const FamilyTreePdfDownloader = forwardRef<FamilyTreePdfDownloaderRef, Fa
                         key={group.name}
                         className="px-2.5 py-1.5 rounded-lg bg-[#F0FDF7] border border-emerald-200 flex items-center justify-between gap-2"
                       >
-                        <div className="min-w-0">
-                          <div className="text-xs font-bold text-[#064E3B] leading-snug break-words">
+                        <div className="min-w-0 flex-1">
+                          <div className="text-xs font-bold text-[#064E3B] leading-normal break-words">
                             {group.flag} {group.name}
                           </div>
                           <div className="text-[10px] text-slate-600 leading-relaxed break-words">
                             {group.members.map(m => m.name).join(', ')}
                           </div>
                         </div>
-                        <span className="text-[10px] font-mono font-bold bg-emerald-700 text-white px-2 py-0.5 rounded-full shrink-0">
+                        <span
+                          style={{ fontVariantNumeric: 'tabular-nums' }}
+                          className="text-[10px] font-bold bg-emerald-700 text-white px-2 py-1 rounded-full shrink-0 leading-normal"
+                        >
                           {group.members.length} জন
                         </span>
                       </div>
                     ))
                   )}
                   {probashiByCountry.length > 8 && (
-                    <p className="text-[9px] text-slate-500 text-center">
+                    <p className="text-[9.5px] text-slate-500 text-center leading-normal">
                       + আরও {probashiByCountry.length - 8}টি দেশে পরিবারের সদস্যরা অবস্থান করছেন।
                     </p>
                   )}
@@ -1115,9 +1253,9 @@ export const FamilyTreePdfDownloader = forwardRef<FamilyTreePdfDownloaderRef, Fa
           </div>
 
           {/* Page 3 Footer */}
-          <div className="mt-4 pt-3 border-t border-[#D8CEBE] text-center text-xs text-slate-600 flex justify-between items-center">
+          <div className="mt-4 pt-3 border-t border-[#D8CEBE] text-center text-xs text-slate-600 flex justify-between items-center leading-normal">
             <span>পারিবারিক ওয়েবসাইট ও সংরক্ষণাগার • ডাউনলোড তারিখ: {downloadDateText}</span>
-            <span className="font-serif text-[#0F223A] font-bold">সকল ১৭টি সদস্য বিন্যাস বিভাগ অন্তর্ভুক্ত</span>
+            <span style={pdfSerifFont} className="text-[#0F223A] font-bold">সকল ১৭টি সদস্য বিন্যাস বিভাগ অন্তর্ভুক্ত</span>
             <span className="font-bold text-[#0F223A]">পৃষ্ঠা ৩ এর ৩</span>
           </div>
         </div>

@@ -185,4 +185,3 @@ export const IslamicCgiBackground: React.FC = () => {
     />
   );
 };
- 

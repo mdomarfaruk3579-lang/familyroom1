@@ -561,40 +561,56 @@ export default function BirthdayModal({
             </button>
           </div>
 
-          {/* 2 Primary Tabs: জন্মদিন vs বিবাহবার্ষিকী */}
-          <div className="flex items-center gap-2 bg-stone-900/60 p-1 rounded-2xl border border-white/10 self-start">
+          {/* 3 Responsive Tabs: জন্মদিন, বিবাহবার্ষিকী ও আমন্ত্রণ কার্ড */}
+          <div className="grid grid-cols-3 gap-1.5 bg-stone-950/45 p-1.5 rounded-2xl border border-white/15 w-full">
             <button
+              type="button"
               onClick={() => {
                 setActiveTab('birthdays');
                 setDownloadSuccess(false);
                 setDownloadError(null);
               }}
-              className={`flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl text-xs font-bold transition cursor-pointer ${
+              className={`min-w-0 flex flex-col sm:flex-row items-center justify-center gap-0.5 sm:gap-1.5 px-1.5 sm:px-3 py-2 sm:py-2 rounded-xl text-[10.5px] sm:text-xs font-bold leading-tight transition cursor-pointer ${
                 activeTab === 'birthdays'
-                  ? 'bg-gradient-to-r from-amber-400 to-amber-300 text-stone-950 shadow-sm'
-                  : 'text-stone-300 hover:text-white'
+                  ? 'bg-gradient-to-r from-[#F6D68E] to-[#E8C06C] text-[#09182D] shadow-sm'
+                  : 'text-[#DCEBF0] hover:text-white hover:bg-white/10'
               }`}
             >
-              <span>🎂 জন্মদিন</span>
-              <span className="px-1.5 py-0.2 rounded-full text-[10px] bg-black/20">
+              <span className="flex items-center justify-center gap-1 max-w-full">
+                <span aria-hidden="true" className="shrink-0">🎂</span>
+                <span className="truncate">জন্মদিন</span>
+              </span>
+              <span
+                className={`px-1.5 py-0.5 rounded-full text-[9.5px] sm:text-[10px] leading-none font-bold shrink-0 ${
+                  activeTab === 'birthdays' ? 'bg-[#09182D]/15 text-[#09182D]' : 'bg-white/15 text-[#FCECC8]'
+                }`}
+              >
                 {upcomingList.length}
               </span>
             </button>
 
             <button
+              type="button"
               onClick={() => {
                 setActiveTab('anniversaries');
                 setDownloadSuccess(false);
                 setDownloadError(null);
               }}
-              className={`flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl text-xs font-bold transition cursor-pointer ${
+              className={`min-w-0 flex flex-col sm:flex-row items-center justify-center gap-0.5 sm:gap-1.5 px-1 sm:px-3 py-2 rounded-xl text-[10px] min-[380px]:text-[10.5px] sm:text-xs font-bold leading-tight transition cursor-pointer overflow-hidden ${
                 activeTab === 'anniversaries'
-                  ? 'bg-gradient-to-r from-amber-400 to-amber-300 text-stone-950 shadow-sm'
-                  : 'text-stone-300 hover:text-white'
+                  ? 'bg-gradient-to-r from-[#F6D68E] to-[#E8C06C] text-[#09182D] shadow-sm'
+                  : 'text-[#DCEBF0] hover:text-white hover:bg-white/10'
               }`}
             >
-              <span>💍 বিবাহবার্ষিকী</span>
-              <span className="px-1.5 py-0.2 rounded-full text-[10px] bg-black/20">
+              <span className="flex items-center justify-center gap-1 max-w-full">
+                <span aria-hidden="true" className="shrink-0">💍</span>
+                <span className="truncate">বিবাহবার্ষিকী</span>
+              </span>
+              <span
+                className={`px-1.5 py-0.5 rounded-full text-[9.5px] sm:text-[10px] leading-none font-bold shrink-0 ${
+                  activeTab === 'anniversaries' ? 'bg-[#09182D]/15 text-[#09182D]' : 'bg-white/15 text-[#FCECC8]'
+                }`}
+              >
                 {upcomingAnniversaries.length}
               </span>
             </button>
@@ -605,11 +621,11 @@ export default function BirthdayModal({
                 onClose();
                 navigate('/invitations');
               }}
-              className="flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl text-xs font-bold transition cursor-pointer text-[#F3DEC0] hover:bg-white/15 border border-[#E8C99B]/35"
+              className="min-w-0 flex flex-col sm:flex-row items-center justify-center gap-0.5 sm:gap-1.5 px-1 sm:px-3 py-2 rounded-xl text-[10px] min-[380px]:text-[10.5px] sm:text-xs font-bold leading-tight transition cursor-pointer text-[#FCECC8] bg-white/[0.08] hover:bg-white/18 border border-[#E8C99B]/35 overflow-hidden"
               title="আমন্ত্রণ কার্ড স্টুডিও খুলুন"
             >
-              <Mail className="w-3.5 h-3.5 text-[#E8C99B]" />
-              <span>আমন্ত্রণ কার্ড</span>
+              <Mail className="w-3.5 h-3.5 text-[#E8C99B] shrink-0" />
+              <span className="text-center truncate max-w-full">আমন্ত্রণ কার্ড</span>
             </button>
           </div>
         </div>

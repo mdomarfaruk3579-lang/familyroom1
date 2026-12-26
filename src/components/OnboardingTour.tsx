@@ -26,7 +26,7 @@ const TOUR_STEPS: TourStep[] = [
   {
     target: '[data-tour="games"]',
     title: 'ফ্যামিলি গেম জোন',
-    description: 'পরিবারের সবার সাথে খেলার জন্য এখানে ৫টি মজার গেম আছে (লুডু, কুইজ ও আরও অনেক কিছু)।',
+    description: 'পরিবারের সবার সাথে খেলার জন্য এখানে ১০টি মজার গেম আছে (লুডু, কুইজ ও আরও অনেক কিছু)।',
     preferredSide: 'bottom',
   },
   {
@@ -96,7 +96,10 @@ export default function OnboardingTour() {
       const currentCount = parseInt(localStorage.getItem(VISIT_COUNT_KEY) || '0', 10) || 0;
       if (currentCount >= MAX_VISITS) return;
 
-      const timer = window.setTimeout(() => {
+      let closedListener: (() => void) | null = null;
+      let timer: number | null = null;
+
+      const openTour = () => {
         try {
           const checkSession = sessionStorage.getItem(SESSION_SHOWN_KEY);
           if (checkSession === '1') return;
@@ -112,9 +115,29 @@ export default function OnboardingTour() {
         } catch {
           // ignore storage failures
         }
-      }, 900);
+      };
 
-      return () => window.clearTimeout(timer);
+      const scheduleOpen = () => {
+        if ((window as { __frNewYearOpen?: boolean }).__frNewYearOpen) {
+          closedListener = () => {
+            if (closedListener) {
+              window.removeEventListener('fr-newyear-closed', closedListener);
+              closedListener = null;
+            }
+            timer = window.setTimeout(openTour, 450);
+          };
+          window.addEventListener('fr-newyear-closed', closedListener);
+          return;
+        }
+        openTour();
+      };
+
+      timer = window.setTimeout(scheduleOpen, 900);
+
+      return () => {
+        if (timer !== null) window.clearTimeout(timer);
+        if (closedListener) window.removeEventListener('fr-newyear-closed', closedListener);
+      };
     } catch {
       // ignore storage failures
     }

@@ -9,6 +9,7 @@ import BackgroundAnimation from './components/BackgroundAnimation';
 import { OfflineIndicator } from './components/OfflineIndicator';
 
 const WinterSnowfall = lazy(() => import('./components/WinterSnowfall'));
+const NewYearCelebration = lazy(() => import('./components/NewYearCelebration'));
 const OnboardingTour = lazy(() => import('./components/OnboardingTour'));
 
 const Admin = lazy(() => import('./pages/Admin'));
@@ -52,6 +53,9 @@ function AppShell() {
       <BackgroundAnimation />
       <Suspense fallback={null}>
         <WinterSnowfall />
+      </Suspense>
+      <Suspense fallback={null}>
+        <NewYearCelebration />
       </Suspense>
       <Navbar />
       <main className="flex-grow p-3 sm:p-4 md:p-8 relative z-10">
