@@ -152,13 +152,13 @@ export function findPublishedInvitationBySlug(slug?: string): InvitationProject 
 }
 
 export function slugifyEventTitle(input: string): string {
-  const ascii = input
+  const ascii = (input || '')
     .toLowerCase()
     .replace(/[^a-z0-9\s-]/g, '')
     .trim()
     .replace(/\s+/g, '-')
     .replace(/-+/g, '-')
-    .slice(0, 42);
+    .slice(0, 48);
   if (ascii.length >= 3) return ascii;
   return `family-event-${Date.now().toString(36).slice(-5)}`;
 }
@@ -232,39 +232,42 @@ function stripUndefined<T extends Record<string, any>>(obj: T): T {
  * and Admin can inspect/manage/delete it.
  */
 export async function syncDigitalInvitationToCloud(project: InvitationProject): Promise<boolean> {
-  if (!db || project.kind !== 'digital' || !project.digitalData || !project.shareSlug) return false;
+  if (!db || project.kind !== 'digital' || !project.digitalData) return false;
   try {
-    // Keep Firestore documents lean: skip oversized inline base64 images > 260 KB
+    const cleanSlug = slugifyEventTitle(project.shareSlug || project.title || project.id);
+    const safeTitle = (project.title || project.digitalData.title || 'Invitation').trim().slice(0, 190) || 'Invitation';
     const rawCover = project.digitalData.coverImageUrl;
+    // Keep Firestore documents lean: skip oversized inline base64 images > 240 KB
     const safeCover =
-      rawCover && rawCover.startsWith('data:') && rawCover.length > 260000
+      rawCover && rawCover.startsWith('data:') && rawCover.length > 240000
         ? undefined
         : rawCover;
 
+    const nowIso = new Date().toISOString();
     const payload = stripUndefined({
-      id: project.id,
-      shareSlug: project.shareSlug.trim().toLowerCase(),
-      title: (project.title || project.digitalData.title || 'Invitation').slice(0, 190),
-      categoryId: project.categoryId || 'general',
-      ownerUid: project.ownerUid || 'guest',
-      ownerName: project.ownerName || 'অতিথি ব্যবহারকারী',
-      ownerEmail: project.ownerEmail || '',
-      status: project.status,
-      eventDate: project.eventDate || project.digitalData.eventDateIso || '',
-      viewCount: typeof project.viewCount === 'number' ? project.viewCount : 0,
-      kind: 'digital',
-      sizePreset: project.sizePreset || '5x7',
+      id: project.id.slice(0, 118),
+      shareSlug: cleanSlug,
+      title: safeTitle,
+      categoryId: (project.categoryId || 'general').slice(0, 78),
+      ownerUid: (project.ownerUid || 'guest').slice(0, 118),
+      ownerName: (project.ownerName || 'অতিথি ব্যবহারকারী').slice(0, 148),
+      ownerEmail: (project.ownerEmail || '').slice(0, 178),
+      status: project.status === 'published' || project.status === 'archived' ? project.status : 'draft',
+      eventDate: (project.eventDate || project.digitalData.eventDateIso || '').slice(0, 58),
+      viewCount: typeof project.viewCount === 'number' && project.viewCount >= 0 ? Math.floor(project.viewCount) : 0,
+      kind: 'digital' as const,
+      sizePreset: (project.sizePreset || '5x7').slice(0, 28),
       isFavorite: Boolean(project.isFavorite),
-      templateId: project.templateId || '',
+      templateId: (project.templateId || '').slice(0, 98),
       digitalData: stripUndefined({
         ...project.digitalData,
         coverImageUrl: safeCover,
       }),
-      createdAt: project.createdAt || new Date().toISOString(),
-      updatedAt: project.updatedAt || new Date().toISOString(),
+      createdAt: (project.createdAt || nowIso).slice(0, 58),
+      updatedAt: (project.updatedAt || nowIso).slice(0, 58),
     });
 
-    await setDoc(doc(db, DIGITAL_INV_COL, project.id), payload, { merge: true });
+    await setDoc(doc(db, DIGITAL_INV_COL, payload.id), payload, { merge: true });
     return true;
   } catch (err) {
     console.warn('Firestore digital invitation sync skipped:', err);
@@ -275,20 +278,28 @@ export async function syncDigitalInvitationToCloud(project: InvitationProject): 
 export async function fetchPublishedInvitationBySlug(slug?: string): Promise<InvitationProject | null> {
   if (!slug) return null;
   const clean = slug.trim().toLowerCase();
+  if (clean.length < 2) return null;
 
-  // Check Firestore first so cross-device shared links always work
+  // Query ONLY by shareSlug (no composite index required in Firestore production/Vercel)
   if (db) {
     try {
       const q = query(
         collection(db, DIGITAL_INV_COL),
         where('shareSlug', '==', clean),
-        where('status', '==', 'published'),
-        limit(1)
+        limit(5)
       );
       const snap = await getDocs(q);
       if (!snap.empty) {
-        const d = snap.docs[0].data() as InvitationProject;
-        return { ...d, id: snap.docs[0].id };
+        const docs = snap.docs.map((docSnap) => ({
+          ...(docSnap.data() as InvitationProject),
+          id: docSnap.id,
+        }));
+        const published = docs
+          .filter((d) => d.status === 'published')
+          .sort((a, b) => (b.updatedAt || '').localeCompare(a.updatedAt || ''));
+        if (published.length > 0) {
+          return published[0];
+        }
       }
     } catch (err) {
       console.warn('Firestore slug lookup fallback to localStorage:', err);
@@ -731,6 +742,12 @@ export function buildDigitalDataFromTemplate(
     envelopeTextColor: isDark ? '#FFF7E4' : '#3B2F22',
     envelopeMessage: isBn ? 'খামটি খুলতে সিলের উপর ট্যাপ করুন' : 'Tap the wax seal to open your invitation',
     eyebrow: isBn ? tpl.sampleEyebrowBn : tpl.sampleEyebrowEn,
+    openingGreeting:
+      tpl.layout === 'crescent-islamic'
+        ? 'بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ'
+        : isBn
+        ? 'পরম করুণাময়ের নামে শুরু'
+        : 'With blessings & gratitude',
     title: isBn ? tpl.sampleHeadlineBn : tpl.sampleHeadlineEn,
     subtitle: isBn
       ? 'সপরিবারে আপনার সদয় উপস্থিতি আমাদের আনন্দকে আরও পূর্ণ করবে'
@@ -744,7 +761,13 @@ export function buildDigitalDataFromTemplate(
       ? 'একটি সুন্দর সন্ধ্যা, প্রিয়জনদের ভালোবাসা আর স্মৃতিময় মুহূর্তের জন্য আমরা আপনাকে সাদর আমন্ত্রণ জানাচ্ছি।'
       : 'Join us for an unforgettable evening filled with warmth, blessings, music, and family togetherness.',
     hostLine: isBn ? 'আমন্ত্রণক্রমে: পরিবার ও স্বজনবৃন্দ' : 'Hosted with love by our Family',
+    dressCode: isBn ? 'ঐতিহ্যবাহী / ফরমাল পোশাক' : 'Traditional / Formal Attire',
+    giftNote: isBn
+      ? 'আপনার উপস্থিতি ও দোয়াই আমাদের জন্য সবচেয়ে বড় উপহার।'
+      : 'Your presence and heartfelt blessings are the greatest gift of all.',
     contactPhone: '+880 1700-000000',
+    whatsappNumber: '',
+    showCountdown: true,
     rsvpEnabled: true,
     schedule: isBn
       ? [
